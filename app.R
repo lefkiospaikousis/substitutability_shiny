@@ -62,8 +62,10 @@ ui <- navbarPage("RZ Sub",
            
            , textOutput("n_assortment")
            
-           , textOutput("final_quantity")
-           , actionButton("go", "Update estimates", icon = icon("table"), class = "btn-warning")
+           #, textOutput("final_quantity")
+           , h4("Totals")
+           , tableOutput("table_totals")
+           #, actionButton("go", "Update estimates", icon = icon("table"), class = "btn-warning")
            , p(" ")
            , h4("Table of quantitites")
            # , verbatimTextOutput("products_in")
@@ -351,7 +353,13 @@ server <- function(input, output) {
 
   })
 
-
+  table_totals <- reactive({
+    
+    adjusted_quantities() %>% 
+      summarise_at(vars(exp_demand, qty_loss, qty_gain, quantity_new),sum)
+    
+  })
+  
 # Outputs -----------------------------------------------------------------
 
 
@@ -418,6 +426,8 @@ server <- function(input, output) {
       datatable( filter = "top")
     
     })
+  
+  output$table_totals        <- renderTable(table_totals())
 
   analysis_table_proxy <- DT::dataTableProxy("analysis_table")
 
@@ -462,8 +472,6 @@ server <- function(input, output) {
                 , resetPaging = FALSE
     )
   }, label = "obs_analysisTable")
-  
-  
   
   
   }
