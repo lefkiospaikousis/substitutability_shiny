@@ -341,7 +341,7 @@ server <- function(input, output) {
       mutate(
         quantity_new = if_else(
           status == "In",
-          exp_demand + qty_loss + qty_gain,
+          exp_demand - qty_loss + qty_gain,
           0
         )
       ) %>%
@@ -421,9 +421,31 @@ server <- function(input, output) {
 
   analysis_table_proxy <- DT::dataTableProxy("analysis_table")
 
-  observeEvent(input$go,{
-
-
+  # observeEvent(input$go,{
+  # 
+  # 
+  #   newDt <-
+  #     analysis_table() %>%
+  #     # drop old columns
+  #     select(-all_of(new_vars)) %>%
+  #     left_join(
+  #       adjusted_quantities()
+  #       ,by = c("Productid" = "Cross")
+  #     ) %>%
+  #     # re arrnge to match the intial table
+  #     select(all_of(column_order()))
+  # 
+  #   replaceData(analysis_table_proxy, newDt
+  #               , clearSelection = "none"
+  #               , resetPaging = FALSE
+  #   )
+  # }, label = "obs_analysisTable")
+  # 
+  
+  
+  observeEvent(selected_rows(),{
+    
+    
     newDt <-
       analysis_table() %>%
       # drop old columns
@@ -434,12 +456,19 @@ server <- function(input, output) {
       ) %>%
       # re arrnge to match the intial table
       select(all_of(column_order()))
-
+    
     replaceData(analysis_table_proxy, newDt
                 , clearSelection = "none"
                 , resetPaging = FALSE
     )
-  }, label = "obs_analysisTable")}
+  }, label = "obs_analysisTable")
+  
+  
+  
+  
+  }
+
+
 
 # Run the application
 shinyApp(ui = ui, server = server)
