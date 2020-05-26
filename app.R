@@ -8,6 +8,7 @@
 library(shiny)
 library(readxl)
 library(DT)
+library(shinydashboard)
 library(tidyverse)
 
 
@@ -42,45 +43,72 @@ n_products <- nrow(segments)
 
 full_products <- distinct(product_facts, Productid)
 
+chain_products <- unique(product_facts$Productid)
+
 new_vars <- c("qty_loss", "qty_gain", "status", "exp_demand", "quantity_new", "store_share_new")
 
 
 # UI ----------------------------------------------------------------------
 
 
-ui <- fluidPage(
+ui <- navbarPage("RZ Sub",
 
-  titlePanel("RZ Sub"),
-
-  mainPanel(
-
-    selectInput("store_id", label = "select store",
-                choices = unique(product_facts$storecode)
-    )
-
-    , textOutput("n_assortment")
-
-    , verbatimTextOutput("store_sales")
-    , actionButton("go", "Update estimates", icon = icon("table"), class = "btn-warning")
-    , p(" ")
-    , h4("Table of quantitites")
-    # , verbatimTextOutput("products_in")
-    , DT::dataTableOutput("analysis_table")
-    #, DT::DTOutput("assortment")
-    #DT::dataTableOutput("segments")
-    #, DT::DTOutput("adjusted_quantities")
-
-  )
-
+  #titlePanel("RZ Sub"),
+  
+  tabPanel("analysis",
+           selectInput("store_id", label = "select store",
+                       choices = unique(product_facts$storecode)
+           )
+           
+           , textOutput("n_assortment")
+           
+           , textOutput("final_quantity")
+           , actionButton("go", "Update estimates", icon = icon("table"), class = "btn-warning")
+           , p(" ")
+           , h4("Table of quantitites")
+           # , verbatimTextOutput("products_in")
+           , DT::dataTableOutput("analysis_table")
+           #, DT::DTOutput("assortment")
+           #DT::dataTableOutput("segments")
+           #, DT::DTOutput("adjusted_quantities")
+           
+           
+           ),
+  
+  tabPanel("subratios",
+           
+           DTOutput("subratios")
+           
+           )
 )
+  
+  # mainPanel(
+  # 
+  #   selectInput("store_id", label = "select store",
+  #               choices = unique(product_facts$storecode)
+  #   )
+  # 
+  #   , textOutput("n_assortment")
+  # 
+  #   , textOutput("final_quantity")
+  #   , actionButton("go", "Update estimates", icon = icon("table"), class = "btn-warning")
+  #   , p(" ")
+  #   , h4("Table of quantitites")
+  #   # , verbatimTextOutput("products_in")
+  #   , DT::dataTableOutput("analysis_table")
+  #   #, DT::DTOutput("assortment")
+  #   #DT::dataTableOutput("segments")
+  #   #, DT::DTOutput("adjusted_quantities")
+  # 
+  # )
+
+
 
 
 # Server ------------------------------------------------------------------
 
 server <- function(input, output) {
 
-
-  output$segments <- DT::renderDataTable({segments})
 
   out_of_assortment <-reactive({
 
@@ -105,12 +133,6 @@ server <- function(input, output) {
   })
 
   store_assortment <- reactive(store_product_facts()$Productid)
-
-  output$n_assortment <- renderText({
-
-    paste0("Store carries ", length(store_assortment()), " products out of ", n_products)
-
-    })
 
   initial_row_index <- reactive({
 
@@ -259,10 +281,14 @@ server <- function(input, output) {
     input$store_id
 
     subRatio %>%
-      # complete(Target, Cross, fill = list(SubRatio = 0)) %>%
       # mutate(
-      #   target_status = if_else(Target %in% store_product_facts$Productid, "In", "Out")
-      # ) %>%
+      #   Target = factor(Target, levels = chain_products),
+      #   Cross  = factor(Cross, levels = chain_products)
+      # ) %>% 
+      complete(Target = chain_products, 
+               Cross  = chain_products, 
+               fill = list(SubRatio =0)
+               ) %>% 
 
       # add the new assortment status and sales (if was in assortment)
       # for Target
@@ -325,27 +351,39 @@ server <- function(input, output) {
 
   })
 
-  # selected_products <- reactive({
-  #
-  # })
 
-  output$products_in <- renderPrint(selected_rows())
+# Outputs -----------------------------------------------------------------
 
-  output$store_sales <- renderPrint({
 
-    req(analysis_table())
-    analysis_table()[selected_rows(),] %>%
-      summarise(quantity_new = sum(quantity_new))
+  output$products_in         <- renderPrint(selected_rows())
+
+  output$final_quantity      <- renderText({
+
+    req(adjusted_quantities())
+    
+    q = 
+    adjusted_quantities()%>%
+      summarise(quantity_new = sum(quantity_new)) %>% 
+      pull(quantity_new)
+    
+    paste0("Estimated pieces sold: ", round(q,1))
+    
   })
 
   output$adjusted_quantities <- renderDT(adjusted_quantities())
 
-  output$assortment <- renderDT(assortment())
+  output$assortment          <- renderDT(assortment())
 
-  output$analysis_table <- DT::renderDataTable({
+  output$analysis_table      <- renderDT({
 
     analysis_table() %>%
       DT::datatable(
+        # extensions = "Buttons"
+        # ,options = list(dom = "Bfrtip",
+        #                 pageLength= 300,
+        #                 buttons = c("excel")
+        #   
+        # )
         #filter = "top"
         #, selection =  list(selected = seq_len(nrow(store_product_facts())))
         , selection = list(selected = initial_row_index())
@@ -353,18 +391,33 @@ server <- function(input, output) {
       ) %>%
       formatPercentage(
         columns = c("store_share", "store_share_new", "chain_share")
-        , digits = 1
+        , digits = 2
       ) %>%
       formatRound(
         c("qty_loss", "qty_gain", "quantity_new", "exp_demand")
+        , digits = 2
       )
 
 
 
 
-    }
-  )
+    })
 
+  output$n_assortment        <- renderText({
+    
+    paste0("Store currently carries ", length(store_assortment()), " products out of ", n_products)
+    
+  })
+  
+  output$segments            <- renderDT({segments})
+  
+  output$subratios           <- renderDT({
+    
+    subRatio %>% 
+      mutate_at(vars(Target, Cross), ~ as.character(.)) %>% 
+      datatable( filter = "top")
+    
+    })
 
   analysis_table_proxy <- DT::dataTableProxy("analysis_table")
 
@@ -386,9 +439,7 @@ server <- function(input, output) {
                 , clearSelection = "none"
                 , resetPaging = FALSE
     )
-  }, label = "obs_analysisTable")
-
-}
+  }, label = "obs_analysisTable")}
 
 # Run the application
 shinyApp(ui = ui, server = server)
