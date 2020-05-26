@@ -17,6 +17,8 @@ library(tidyverse)
 subRatio <- read_csv("SubRatio.csv")
 product_facts <- read_csv("product_facts_by_STORE_PRODUCT_BER.csv")
 
+source("column_names.R")
+
 product_facts <-
   product_facts %>%
   mutate(Productid = str_remove(Productid, "BER")) %>%
@@ -105,8 +107,6 @@ ui <- navbarPage("RZ Sub",
   # )
 
 
-
-
 # Server ------------------------------------------------------------------
 
 server <- function(input, output) {
@@ -193,6 +193,7 @@ server <- function(input, output) {
       left_join(
         select(store_product_facts(),
                Productid,
+               ProductName,
                store_quantity = total_quantity
         )
         , by = "Productid"
@@ -386,12 +387,25 @@ server <- function(input, output) {
 
     analysis_table() %>%
       DT::datatable(
+        caption = "The analysis table"
+        , style = "bootstrap"
+        #, colnames = column_names
         # extensions = "Buttons"
-        # ,options = list(dom = "Bfrtip",
-        #                 pageLength= 300,
-        #                 buttons = c("excel")
-        #   
-        # )
+        ,options = list(
+          # dom = "Bfrtip",
+          # pageLength= 300,
+          # buttons = c("excel")
+          # columnDefs = list(list(
+          #   targets = 2,
+          #   render = JS(
+          #     "function(data, type, row, meta) {",
+          #     "return type === 'display' && data.length > 10 ?",
+          #     "'<span title=\"' + data + '\">' + data.substr(0, 10) + '...</span>' : data;",
+          #     "}")
+          #   )
+          # )
+          
+          )
         #filter = "top"
         #, selection =  list(selected = seq_len(nrow(store_product_facts())))
         , selection = list(selected = initial_row_index())
