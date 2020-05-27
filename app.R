@@ -17,6 +17,7 @@ library(tidyverse)
 subRatio <- read_csv("SubRatio.csv")
 product_facts <- read_csv("product_facts_by_STORE_PRODUCT_BER.csv")
 
+# not used yet
 source("column_names.R")
 
 product_facts <-
@@ -47,7 +48,10 @@ full_products <- distinct(product_facts, Productid)
 
 chain_products <- unique(product_facts$Productid)
 
-new_vars <- c("qty_loss", "qty_gain", "status", "exp_demand", "quantity_new", "store_share_new")
+# These columns are updated on users' click
+vars_update <- c("qty_loss", "qty_gain", "status", 
+              "exp_demand", "quantity_new", 
+              "store_share_new", "pct_within")
 
 
 # UI ----------------------------------------------------------------------
@@ -67,15 +71,16 @@ ui <- navbarPage("RZ Sub",
            #, textOutput("final_quantity")
            , h4("Totals")
            , tableOutput("table_totals")
+           , tableOutput("price_seg")
            #, actionButton("go", "Update estimates", icon = icon("table"), class = "btn-warning")
            , p(" ")
            , h4("Table of quantitites")
            # , verbatimTextOutput("products_in")
+           #, uiOutput("vars_show")
            , DT::dataTableOutput("analysis_table")
            #, DT::DTOutput("assortment")
            #DT::dataTableOutput("segments")
            #, DT::DTOutput("adjusted_quantities")
-           
            
            ),
   
@@ -189,15 +194,45 @@ server <- function(input, output) {
 
     #n_store_products <- nrow(store_product_facts())
 
+    # initial pct_within
+    pct_within <- 
+      subRatio %>% 
+      mutate(cross_status = if_else(Cross %in% store_assortment(), "In", "Out")) %>% 
+      group_by(Target) %>% 
+      summarise(pct_within = sum(SubRatio))
+    
+    
     full_products %>%
       left_join(
         select(store_product_facts(),
                Productid,
                ProductName,
+               price_seg,
+               price_wtd,
+               price_uom,
+               penitration,
+               first_date,
+               last_date,
+               pct_promo_sales,
+               Wt1,
                store_quantity = total_quantity
         )
         , by = "Productid"
       ) %>%
+      # from the Segments
+      left_join(
+        select(segments,
+               Productid,
+               Facings,
+               RFM_555
+               )
+        , by = "Productid"
+      ) %>% 
+      # Primary and Secondary Products
+      left_join(
+        product_sub_table
+        , by = c("Productid" = "Target")
+      ) %>% 
       replace_na(
         list(
           store_quantity = 0)
@@ -206,13 +241,18 @@ server <- function(input, output) {
         chain_info()
         , by = "Productid"
       ) %>%
+      # bring the intial `pct_within`. This will be updated
+      left_join(
+        pct_within
+        , by = c("Productid" = "Target")
+      ) %>% 
       mutate(
         # initialise status- this will be updated
         status = if_else(Productid %in% store_assortment(), "In", "Out")
       ) %>%
       mutate(
         # info for the user
-        current_assortment = if_else(Productid %in% store_assortment(), TRUE, FALSE)
+        status_crnt = if_else(Productid %in% store_assortment(), "Yes", "No")
       ) %>%
       mutate(
         store_share = store_quantity / sum(store_quantity, na.rm = TRUE),
@@ -222,8 +262,8 @@ server <- function(input, output) {
       #                             sum(store_quantity) / (1 - sum(chain_share[store_quantity==0]))*chain_share,
       #                             store_quantity
       # )) %>%
-      mutate(exp_demand = if_else(!current_assortment,
-                                  sum(store_quantity) / (1 - sum(chain_share[current_assortment == FALSE]))*chain_share,
+      mutate(exp_demand = if_else(status_crnt == "No",
+                                  sum(store_quantity) / (1 - sum(chain_share[status_crnt == "No"]))*chain_share,
                                   store_quantity
       )) %>%
       # add the columns that will be updted
@@ -268,9 +308,21 @@ server <- function(input, output) {
 
   })
 
-
+  price_seg <- reactive({
+    
+  assortment() %>% 
+      left_join(
+        select(segments, Productid, price_seg)
+        , by = "Productid"
+      ) %>% 
+    filter(assort_status == "In") %>% 
+    count(price_seg) %>% 
+    na.omit() %>% 
+    mutate(pct = n/sum(n))
+})
+  
+  
   # Get the order of columns
-
   column_order <- reactive({
 
     req(analysis_table())
@@ -283,7 +335,8 @@ server <- function(input, output) {
 
     input$store_id
 
-    subRatio %>%
+    temp <-   
+      subRatio %>%
       # mutate(
       #   Target = factor(Target, levels = chain_products),
       #   Cross  = factor(Cross, levels = chain_products)
@@ -326,8 +379,15 @@ server <- function(input, output) {
           exp_demand * SubRatio,
           0
         )
-      ) %>%
+      )
 
+    # allocation of sales within
+    pct_within <- 
+      temp %>% 
+      group_by(Target) %>% 
+      summarise(pct_within = sum(SubRatio[cross_status == "In"]))
+    
+    temp %>% 
       # AGGREGATE NOW
       group_by(Cross) %>%
       summarise(
@@ -340,7 +400,13 @@ server <- function(input, output) {
                status = assort_status,
                exp_demand
         )
+        , by = "Cross"
       ) %>%
+      # bring the alloction within
+      left_join(
+        pct_within
+        , by = c("Cross" = "Target")
+      ) %>% 
       mutate(
         quantity_new = if_else(
           status == "In",
@@ -385,7 +451,7 @@ server <- function(input, output) {
 
   output$analysis_table      <- renderDT({
 
-    analysis_table() %>%
+    analysis_table() %>% 
       DT::datatable(
         caption = "The analysis table"
         , style = "bootstrap"
@@ -406,21 +472,21 @@ server <- function(input, output) {
           # )
           
           )
-        #filter = "top"
+        , filter = "top"
         #, selection =  list(selected = seq_len(nrow(store_product_facts())))
         , selection = list(selected = initial_row_index())
 
       ) %>%
       formatPercentage(
-        columns = c("store_share", "store_share_new", "chain_share")
+        columns = c("store_share", "store_share_new", "chain_share", "pct_within",
+                    "RFM_555", "penitration","pct_promo_sales")
         , digits = 2
       ) %>%
       formatRound(
-        c("qty_loss", "qty_gain", "quantity_new", "exp_demand")
+        c("qty_loss", "qty_gain", "quantity_new", "exp_demand", "Wt1", "price_wtd",
+          "price_uom")
         , digits = 2
       )
-
-
 
 
     })
@@ -443,29 +509,28 @@ server <- function(input, output) {
   
   output$table_totals        <- renderTable(table_totals())
 
-  analysis_table_proxy <- DT::dataTableProxy("analysis_table")
-
-  # observeEvent(input$go,{
-  # 
-  # 
-  #   newDt <-
-  #     analysis_table() %>%
-  #     # drop old columns
-  #     select(-all_of(new_vars)) %>%
-  #     left_join(
-  #       adjusted_quantities()
-  #       ,by = c("Productid" = "Cross")
-  #     ) %>%
-  #     # re arrnge to match the intial table
-  #     select(all_of(column_order()))
-  # 
-  #   replaceData(analysis_table_proxy, newDt
-  #               , clearSelection = "none"
-  #               , resetPaging = FALSE
-  #   )
-  # }, label = "obs_analysisTable")
-  # 
+  output$price_seg           <- renderTable(price_seg())
   
+  output$vars_show           <- renderUI({
+    
+    list(
+      h3("Select columns to show in table"),
+      
+      shinyWidgets::pickerInput(
+        "pickvars_show",
+        "Available columns",
+        choices = names(analysis_table()),
+        selected = names(analysis_table()),
+        multiple = TRUE,
+        options = list(`actions-box` = TRUE,
+                       `live-Search`  = TRUE,
+                       liveSearchStyle = "contains"
+        )
+      )
+    )
+  })
+  
+  analysis_table_proxy       <- DT::dataTableProxy("analysis_table")
   
   observeEvent(selected_rows(),{
     
@@ -473,7 +538,7 @@ server <- function(input, output) {
     newDt <-
       analysis_table() %>%
       # drop old columns
-      select(-all_of(new_vars)) %>%
+      select(-all_of(vars_update)) %>%
       left_join(
         adjusted_quantities()
         ,by = c("Productid" = "Cross")
