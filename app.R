@@ -7,66 +7,61 @@ library(shiny)
 library(readxl)
 library(DT)
 library(shinydashboard)
-#library(scales)
+library(shinyWidgets)
+library(shinyjs)
+# library(scales) causes problems in the IKI server
 library(tidyverse)
 
 
 # Read files --------------------------------------------------------------
 
-subRatio       <- read_csv("SubRatio.csv")
-product_facts  <- read_csv("product_facts_by_STORE_PRODUCT_BER.csv")
-segments       <- read_csv("beer_facts_segments.csv")
-store_clusters <- read_csv("store_cluster.csv")
+store_clusters <- read_csv("Data/store_cluster.csv")
+
+# READ column specifications
+source("R/column_specifications.R")
+
+subRatio_temp      <- readr::read_csv("Data/SubRatio.csv", col_types = col_specs_subRatio)
+product_facts_temp <- readr::read_csv("Data/product_facts.csv", col_types = col_specs_facts)
+segments_temp      <- readr::read_csv("Data/segments.csv", col_types = col_specs_segments) 
 
 # not used yet
-source("column_names.R")
-
-subRatio <- 
-subRatio %>% 
-  mutate_at(vars(Target, Cross), as.character)
-
-product_facts <- 
-product_facts %>% 
-  mutate(Productid = as.character(Productid),
-         price_seg = factor(price_seg)
-         )
-
-segments <- 
-segments %>% 
-  mutate(Productid = as.character(Productid),
-         price_seg = factor(price_seg)
-         )
+source("R/column_names.R")
 
 
-# product_facts <-
-#   product_facts %>%
-#   mutate(Productid = str_remove(Productid, "BER"))
-#   #mutate(Productid = as.numeric(Productid))
+# Valid categories ---------------------------------------------------------
 
+# categories <- 
+#   list.files(path = "Data", pattern = "-segments.*.csv$") %>% 
+#   str_extract("^[^-]*[^-]")
 
-product_sub_table <-
-  subRatio %>%
-  group_by(Target) %>%
-  # create the ranking
-  mutate(rank = rank(-SubRatio)) %>%
-  top_n(2, wt = SubRatio) %>%
-  mutate(rank = if_else(rank == 1, "Primary_Sub", "Secondary_Sub")) %>%
-  select(-SubRatio) %>%
-  spread(rank, Cross)
+a = unique(subRatio_temp$Category)
+b = unique(product_facts_temp$Category)
+c = unique(segments_temp$Category)
 
+categories <- 
+  purrr::reduce(
+    list(a,b,c), intersect
+  )
 
-chain_ranks <-
-  segments %>%
-  select(Productid, cat_rank)
+# filter the data to the vlid categories
+subRatio_temp      <- filter(subRatio_temp, Category %in% categories,
+                             !is.na(SubRatio))
+product_facts_temp <- filter(product_facts_temp, Category %in% categories)
+segments_temp      <- filter(segments_temp, Category %in% categories)
 
-n_products <- nrow(segments)
+cat_level <- segments_temp %>% distinct(Category, Categ_col)
 
-full_products <- distinct(product_facts, Productid)
+store_levels <- distinct(product_facts_temp, Category, Categ_col, Store_col)
 
-chain_products <- unique(product_facts$Productid)
+chain_facts_temp <- 
+  left_join(
+    filter(product_facts_temp, Store_col == "Chain")
+    , segments_temp
+    ) 
+
 
 # These columns are updated on users' click
-# the price_wtd needs to be here. If not the code breaks. cn;t find 
+# the price_wtd needs to be here. If not the code breaks. can't find 
 # price_wtd to subset in the updting the DT
 # TODO FIND out why!!
 vars_update <- c("qty_loss", "qty_gain", "status", 
@@ -86,7 +81,6 @@ euro <- scales::dollar_format(
 )
 
 
-
 # Definitions -------------------------------------------------------------
 
 # Valuebox colours
@@ -104,19 +98,38 @@ sidebar <- dashboardSidebar(
   width = 200,
   sidebarMenu(
     
-    selectInput("store_id", label = "Select a store",
-                choices = unique(product_facts$storecode)
-    ),
-    menuItem("In & Out", tabName = "inout", icon = icon("exchange")),
-    menuItem("Sub Ratios", tabName = "subratios", icon = icon("percent")),
-    menuItem("Analytics", tabName = "analytics", icon = icon("chart-line"))
+    shinyWidgets::pickerInput("cat_level", label = "Category hierarchy",
+                choices  = c(unique(cat_level$Categ_col)),
+                selected = c(unique(cat_level$Categ_col)),
+                multiple = TRUE
+                )
     
+    , selectInput("category", label = "Category", 
+                choices = cat_level$Category
+                )
+    
+    , selectInput("store_level", label  = "Store level",
+                  choices = unique(store_levels$Store_col),
+                  )
+
+    , selectInput("store_id"
+                        , label = "Select a store/group"
+                        , choices =  NULL
+    )
+    
+    , menuItem("In & Out", tabName = "inout", icon = icon("exchange"))
+    , menuItem("Sub Ratios", tabName = "subratios", icon = icon("percent"))
+    , menuItem("Analytics", tabName = "analytics", icon = icon("chart-line"))
+    , br()
+    , actionButton("restore", "Restore assortment", icon = icon("undo"))
 
   )
   
 )
 
 body <- dashboardBody(
+  
+  shinyjs::useShinyjs(),
   
   tabItems(
     
@@ -138,27 +151,25 @@ body <- dashboardBody(
                      , valueBoxOutput("products_afterVB")
                      )
             )
-            #, textOutput("n_assortment")
-            #, textOutput("final_quantity")
-            #, textOutput("sales_before")
-            #, textOutput("sales_after")
-            , h4("Totals")
-            , tableOutput("table_totals")
+            #, h4("Totals")
+            #, tableOutput("table_totals")
             #, actionButton("go", "Update estimates", icon = icon("table"), class = "btn-warning")
             , p(" ")
-            , downloadButton("excel", "Excel")
-            , downloadButton("excel2", "Excel")
             , h4("Table of quantitites")
+            , downloadButton("down_adjusted", "Download")
             # , verbatimTextOutput("products_in")
             #, uiOutput("vars_show")
             , div(style = 'overflow-x: scroll', dataTableOutput("analysis_table"))
            # , DT::dataTableOutput("analysis_table")
             #, DT::DTOutput("assortment")
-            #DT::dataTableOutput("segments")
+            #, DT::dataTableOutput("segments")
             #, DT::DTOutput("adjusted_quantities")
             
             ),
     tabItem("subratios"
+            , h4("Substitutability ratios ")
+            , p("When the Target product is removed, X% of the demand will be substituted by the Cross product")
+            , downloadButton("down_subratios", "Download")
             , DTOutput("subratios")
             
             ),
@@ -179,15 +190,25 @@ ui <- dashboardPage(header, sidebar, body, title = "RZ SUB")
 
 # Server ------------------------------------------------------------------
 
-server <- function(input, output) {
+server <- function(input, output, session) {
+  
+  
+  # Storecode or groupings of stores, i.e. CHAIN, cluster etc..
+  # Ithink it should have either Storecode or non-Storecode
+  facts_mode <- reactiveVal()
+  
+  observeEvent(input$store_level, {
+    
+    if(input$store_level == "Storecode"){
+      mode <- "store"
+    } else {
+      mode <- "group"
+    }
+    
+    facts_mode(mode)
+  })
   
   sales_before        <- reactive({
-    # 
-    # store_product_facts() %>% 
-    #   filter(storecode == input$store_id) %>% 
-    #   summarise(
-    #     sales = sum(total_sales)
-    #   ) %>% pull(sales)
     
     analysis_table() %>% 
       summarise(
@@ -215,9 +236,10 @@ server <- function(input, output) {
   out_of_assortment   <- reactive({
     
     req(store_product_facts())
+    req(full_products())
     
     anti_join(
-      full_products, store_product_facts()
+      full_products(), store_product_facts()
       , by = "Productid"
     ) %>%
       pull(Productid)
@@ -225,15 +247,26 @@ server <- function(input, output) {
   })
   
   store_ranks         <- reactive({
-    product_facts %>%
+    req(input$store_id)
+    product_facts() %>%
       filter(storecode == input$store_id) %>%
       select(Productid, cat_rank)
   })
   
   store_product_facts <- reactive({
-    product_facts %>%
+
+    #req(input$store_id)
+    product_facts() %>%
       filter(storecode == input$store_id)
   })
+  
+  # store_product_facts <- eventReactive(input$store_id,{
+  #   
+  #   #req(input$store_id)
+  #   product_facts() %>%
+  #     filter(storecode == input$store_id)
+  # })
+  
   
   store_assortment    <- reactive(store_product_facts()$Productid)
   
@@ -244,14 +277,16 @@ server <- function(input, output) {
     
     
     req(store_assortment())
-    full_products %>%
+    req(full_products())
+    
+    full_products() %>%
       rowid_to_column("id") %>%
       filter(Productid %in% store_assortment()) %>% pull(id)
   })
   
   chain_info          <- reactive({
     
-    product_facts %>%
+    product_facts() %>%
       group_by(Productid) %>%
       summarise(chain_quantity = sum(total_quantity))
   })
@@ -286,25 +321,40 @@ server <- function(input, output) {
   })
   
   analysis_table      <- reactive({
+    req(input$store_id)
+    print("now")
+    print(input$store_id)
     
+    req(full_products())
+    
+    isolate(chain_facts <- chain_facts())
+    isolate(product_sub_table <- product_sub_table())
+    isolate(chain_info <- chain_info())
+    isolate(acting_sub <- acting_sub())
     #n_store_products <- nrow(store_product_facts())
     
     # initial pct_within
-    pct_within        <- 
-      subRatio %>% 
-      mutate(cross_status = if_else(Cross %in% store_assortment(), "In", "Out")) %>% 
-      group_by(Target) %>% 
-      summarise(pct_within = sum(SubRatio))
+    isolate(
+      pct_within        <- 
+        subRatio() %>% 
+        mutate(cross_status = if_else(Cross %in% store_assortment(), "In", "Out")) %>% 
+        group_by(Target) %>% 
+        summarise(pct_within = sum(SubRatio))
+    )
     
     
     initial_table     <- 
-      full_products %>%
+      full_products() %>%
+      left_join(
+        acting_sub
+        , by = "Productid"
+      ) %>% 
       left_join(
         select(store_product_facts(),
                Productid,
-               price_seg,
+               #price_seg,
               # price_wtd,
-               price_uom,
+               #price_uom,
                penetration,
                first_date,
                last_date,
@@ -315,9 +365,11 @@ server <- function(input, output) {
       ) %>%
       # from the Segments
       left_join(
-        select(segments,
+        select(chain_facts,
                Productid,
                price_wtd,
+               price_seg,
+               price_uom,
                ProductName,
                Wt1,
                Facings,
@@ -335,7 +387,7 @@ server <- function(input, output) {
           store_quantity = 0)
       ) %>%
       left_join(
-        chain_info()
+        chain_info
         , by = "Productid"
       ) %>%
       # bring the intial `pct_within`. This will be updated
@@ -370,35 +422,7 @@ server <- function(input, output) {
       )
     
     initial_table
-    #
-    #     store_product_facts() %>%
-    #       select(
-    #         Productid, ProductName
-    #         #, cat_rank # this is the in-store cat rank. We need the chain rank?
-    #         , total_sales, total_quantity,
-    #         Wt1, brand
-    #       ) %>%
-    #       # bring the primary_sec
-    #       left_join(
-    #         product_sub_table, by = c("Productid" = "Target")
-    #       ) %>%
-    #       left_join(
-    #         rename(chain_ranks, SKU_chain_rank = cat_rank), by =  "Productid"
-    #       ) %>%
-    #       left_join(
-    #         rename(chain_ranks, Rank1 = cat_rank), by = c("Primary_Sub" = "Productid")
-    #       ) %>%
-    #       left_join(
-    #         rename(chain_ranks, Rank2 = cat_rank), by = c("Secondary_Sub" = "Productid")
-    #       )%>%
-    #       # add the rows to be updted later
-    #
-    #       mutate(
-    #         extra_sales = 0,
-    #         status = "In",
-    #         adj_sales = total_sales,
-    #         pct_change = 0
-    #       )
+
     
   })
   
@@ -418,7 +442,7 @@ server <- function(input, output) {
     
     assortment() %>% 
       left_join(
-        select(segments, Productid, price_seg)
+        select(chain_facts(), Productid, price_seg)
         , by = "Productid"
       ) %>% 
     janitor::tabyl(price_seg, assort_status) %>% 
@@ -444,13 +468,13 @@ server <- function(input, output) {
     input$store_id
     
     temp              <-   
-      subRatio %>%
+      subRatio() %>%
       # mutate(
       #   Target = factor(Target, levels = chain_products),
       #   Cross  = factor(Cross, levels = chain_products)
       # ) %>% 
-      complete(Target = chain_products, 
-               Cross  = chain_products, 
+      complete(Target = chain_products(), 
+               Cross  = chain_products(), 
                fill = list(SubRatio =0)
       ) %>% 
       
@@ -532,7 +556,7 @@ server <- function(input, output) {
       #   ,  by = c("Cross" = "Productid")
       # ) %>% 
       left_join(
-        select(segments,
+        select(chain_facts(),
                Productid,
                price_wtd
         ),
@@ -542,7 +566,7 @@ server <- function(input, output) {
         store_share_new = quantity_new / sum(quantity_new)
         ,sales = quantity_new * price_wtd
       )
-    #print(names(adjusted))
+
     adjusted
     
   })
@@ -550,7 +574,13 @@ server <- function(input, output) {
   table_totals        <- reactive({
     
     adjusted_quantities() %>% 
-      summarise_at(vars(exp_demand, qty_loss, qty_gain, quantity_new, sales),sum)
+      summarise_at(vars(
+        #exp_demand, 
+        qty_loss, qty_gain
+        #, quantity_new, sales
+        ),sum) %>% 
+      rename("Qty Lost" = qty_loss,
+             "Qty Gained" = qty_gain)
     
   })
   
@@ -628,14 +658,18 @@ server <- function(input, output) {
     
   })
   
-  output$segments            <- renderDT({segments})
+  output$segments            <- renderDT({chain_facts()})
   
   output$subratios           <- renderDT({
     
-    subRatio %>% 
+    subRatio() %>% 
       mutate_at(vars(Target, Cross), ~ as.character(.)) %>% 
-      datatable( filter = "top")
-    
+      mutate(SubRatio = round(SubRatio, 3)) %>% 
+      datatable( filter = "top") %>% 
+      formatPercentage(
+        columns = c("SubRatio")
+        , digits = 2
+      ) 
   })
   
   output$table_totals        <- renderTable(table_totals())
@@ -661,7 +695,33 @@ server <- function(input, output) {
     )
   })
   
+
+# Observers ---------------------------------------------------------------
+
+
   analysis_table_proxy       <- DT::dataTableProxy("analysis_table")
+  
+  
+  observeEvent( input$restore ,{
+    
+    shinyWidgets::confirmSweetAlert(
+      session = session,
+      inputId = "confirm_restore",
+      title = "Restore selections to original assortment?",
+      text = "This will cancel all your in&out selections, and restore the selections to the store original assortment"
+    )
+
+
+  })
+  
+  observeEvent(input$confirm_restore, {
+    
+    if(isTRUE(input$confirm_restore)){
+      selectRows(analysis_table_proxy, initial_row_index())
+      
+    }
+    
+  })
   
   observeEvent(selected_rows(),{
     
@@ -683,7 +743,6 @@ server <- function(input, output) {
     )
   }
   , label = "obs_analysisTable")
-  
   
   
   # Dash BoxValues ----------------------------------------------------------
@@ -726,7 +785,6 @@ server <- function(input, output) {
     )
   })
   
-  
   output$qty_beforeVB <- renderValueBox({
     
     valueBox(
@@ -759,6 +817,7 @@ server <- function(input, output) {
       , color = col_box_before
     )
   })
+  
   output$products_afterVB <- renderValueBox({
     
     n_products <- assortment() %>% filter(assort_status == "In") %>% nrow()
@@ -772,25 +831,142 @@ server <- function(input, output) {
     )
   })
   
-  output$excel <- downloadHandler(
+
+# Downloads ---------------------------------------------------------------
+
+  
+  # output$excel <- downloadHandler(
+  #   filename = function(){
+  #     paste("data-", Sys.Date(), ".csv", sep="")
+  #   },
+  #   content = function(file){
+  #     write_excel_csv(
+  #       analysis_table() %>% 
+  #         rename(Productid = Cross), file
+  #       )
+  #   }
+  # )
+  
+  output$down_adjusted <- downloadHandler(
     filename = function(){
-      paste("data-", Sys.Date(), ".csv", sep="")
+      paste("In_Outs","-Category_", input$category,"-Store_", input$store_id, ".csv", sep="")
     },
     content = function(file){
-      write_excel_csv(analysis_table(), file)
+      
+      # recreate the table. arghhl!!!!!
+      newDt <-
+        analysis_table() %>%
+        # drop old columns
+        select(-all_of(vars_update)) %>%
+        left_join(
+          adjusted_quantities()
+          ,by = c("Productid" = "Cross")
+        ) %>%
+        # re arrnge to match the intial table
+        select(all_of(column_order()))
+      
+      
+      write_excel_csv(newDt, file)
     }
   )
   
-  output$excel2 <- downloadHandler(
+  output$down_subratios <- downloadHandler(
     filename = function(){
-      paste("data-", Sys.Date(), ".csv", sep="")
+      paste("SubRatio-",input$category, ".csv", sep="")
     },
     content = function(file){
-      write_excel_csv(adjusted_quantities(), file)
+      write_excel_csv(subRatio(), file)
     }
   )
   
+
+# Filter the files -------------------------------------------------------
   
+  product_facts     <- reactive({
+    
+    product_facts_temp %>% 
+      filter(
+        Category == input$category,
+        #Categ_col %in% input$cat_level,
+        Store_col == input$store_level
+             ) 
+    
+  })
+  
+  # to update the store codes in the Selection Widget
+  observeEvent(product_facts(),{
+    
+    #shinyjs::disable("store_id")
+    choices         <-  sort(unique(product_facts()$storecode))
+    
+    updateSelectInput(session, "store_id", choices = choices)
+    #shinyjs::enable("store_id")
+  })
+  
+  segments          <- reactive({
+    
+    #req(input$category)
+    
+    segments_temp %>% 
+      filter(
+        Category == input$category
+      ) 
+    
+  })
+  
+  chain_facts <- reactive({
+    
+    chain_facts_temp %>% 
+      filter(Category == input$category)
+  })
+  
+  subRatio          <- reactive({
+    
+    subRatio_temp %>% 
+      filter(Category == input$category) 
+    
+    
+  })
+  
+  acting_sub        <- reactive({
+    
+    subRatio() %>% 
+      count(Productid = Cross, name = "acting_sub")
+  })
+  
+  full_products     <- reactive({
+    req(product_facts())
+    distinct(product_facts(), Productid)
+    })
+  
+  chain_products    <- reactive({
+    req(product_facts())
+    
+    unique(product_facts()$Productid)
+    })
+  
+  chain_ranks       <- reactive({
+    
+    chain_facts() %>%
+      select(Productid, cat_rank)
+    
+  })
+
+  n_products        <- reactive(nrow(chain_facts()))
+  
+  product_sub_table <- reactive({
+    subRatio() %>%
+      group_by(Target) %>%
+      # create the ranking
+      mutate(rank = rank(-SubRatio)) %>%
+      top_n(2, wt = SubRatio) %>%
+      mutate(rank = if_else(rank == 1, "Primary_Sub", "Secondary_Sub")) %>%
+      select(Target, Cross, rank) %>% 
+      #select(-SubRatio) %>%
+      spread(rank, Cross)
+    
+    
+  })
   
 }
 # Run the application
