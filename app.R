@@ -4,11 +4,11 @@
 # Libraries ---------------------------------------------------------------
 
 library(shiny)
-library(readxl)
+#library(readxl)
 library(DT)
 library(shinydashboard)
 library(shinyWidgets)
-library(shinyjs)
+#library(shinyjs)
 # library(scales) causes problems in the IKI server
 library(tidyverse)
 
@@ -366,6 +366,8 @@ server <- function(input, output, session) {
       # from the Segments
       left_join(
         select(chain_facts,
+               Category,
+               storecode,
                Productid,
                price_wtd,
                price_seg,
@@ -419,7 +421,8 @@ server <- function(input, output, session) {
         store_share_new = store_share,
         sales = quantity_new * price_wtd
         
-      )
+      ) %>% 
+      select(Category, storecode, Productid, everything() )
     
     initial_table
 
