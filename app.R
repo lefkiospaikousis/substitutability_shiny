@@ -345,6 +345,7 @@ server <- function(input, output, session) {
     
     initial_table     <- 
       full_products() %>%
+      mutate(storecode  = input$store_id) %>% 
       left_join(
         acting_sub
         , by = "Productid"
@@ -367,7 +368,7 @@ server <- function(input, output, session) {
       left_join(
         select(chain_facts,
                Category,
-               storecode,
+               #storecode, only IKI here.. 
                Productid,
                price_wtd,
                price_seg,
