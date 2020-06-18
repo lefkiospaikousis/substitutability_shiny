@@ -146,19 +146,10 @@ body <- dashboardBody(
                      , valueBoxOutput("products_afterVB")
                      )
             )
-            #, h4("Totals")
-            #, tableOutput("table_totals")
-            #, actionButton("go", "Update estimates", icon = icon("table"), class = "btn-warning")
             , p(" ")
             , h4("Table of quantitites")
             , downloadButton("down_adjusted", "Download")
-            # , verbatimTextOutput("products_in")
-            #, uiOutput("vars_show")
             , div(style = 'overflow-x: scroll', dataTableOutput("analysis_table"))
-           # , DT::dataTableOutput("analysis_table")
-            #, DT::DTOutput("assortment")
-            #, DT::dataTableOutput("segments")
-            #, DT::DTOutput("adjusted_quantities")
             
             ),
     tabItem("subratios"
@@ -562,7 +553,7 @@ server <- function(input, output, session) {
     
   })
   
-  # Outputs -----------------------------------------------------------------
+# Outputs -----------------------------------------------------------------
   
   output$products_in         <- renderPrint(selected_rows())
   
