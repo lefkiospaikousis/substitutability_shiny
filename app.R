@@ -1,15 +1,15 @@
-#
-# Explore the substirutuon probabilities
+
+# Experiment Listing nd Delisting products
+# Using substitution probabilities
 
 # Libraries ---------------------------------------------------------------
 
 library(shiny)
-#library(readxl)
 library(DT)
 library(shinydashboard)
 library(shinyWidgets)
 #library(shinyjs)
-# library(scales) causes problems in the IKI server
+#library(scales) causes problems in the IKI server
 library(tidyverse)
 
 
@@ -29,10 +29,6 @@ source("R/column_names.R")
 
 
 # Valid categories ---------------------------------------------------------
-
-# categories <- 
-#   list.files(path = "Data", pattern = "-segments.*.csv$") %>% 
-#   str_extract("^[^-]*[^-]")
 
 a = unique(subRatio_temp$Category)
 b = unique(product_facts_temp$Category)
@@ -88,7 +84,6 @@ col_box_before <- "aqua"
 col_box_after  <- "orange"
 
 
-
 # UI ----------------------------------------------------------------------
 
 header <- dashboardHeader(title = "RZ Sub", titleWidth = 200)
@@ -105,11 +100,11 @@ sidebar <- dashboardSidebar(
                 )
     
     , selectInput("category", label = "Category", 
-                choices = cat_level$Category
+                choices = unique(cat_level$Category)
                 )
     
     , selectInput("store_level", label  = "Store level",
-                  choices = unique(store_levels$Store_col),
+                  choices = NULL #unique(store_levels$Store_col),
                   )
 
     , selectInput("store_id"
@@ -192,7 +187,6 @@ ui <- dashboardPage(header, sidebar, body, title = "RZ SUB")
 
 server <- function(input, output, session) {
   
-  
   # Storecode or groupings of stores, i.e. CHAIN, cluster etc..
   # Ithink it should have either Storecode or non-Storecode
   facts_mode <- reactiveVal()
@@ -225,14 +219,12 @@ server <- function(input, output, session) {
         sales = sum(sales)
       ) %>% pull(sales)
   })
-  
   qty_before          <- reactive({
      sum(store_product_facts()$total_quantity)
   })
   qty_after           <- reactive({
     sum(adjusted_quantities()$quantity_new) %>% round()
   })
-  
   out_of_assortment   <- reactive({
     
     req(store_product_facts())
@@ -245,28 +237,22 @@ server <- function(input, output, session) {
       pull(Productid)
     
   })
-  
   store_ranks         <- reactive({
     req(input$store_id)
-    product_facts() %>%
-      filter(storecode == input$store_id) %>%
+    store_product_facts() %>%
+      #filter(storecode == input$store_id) %>%
       select(Productid, cat_rank)
   })
   
+# Reactive Processes ------------------------------------------------------
+
   store_product_facts <- reactive({
 
-    #req(input$store_id)
-    product_facts() %>%
+    req(input$store_id)
+
+    facts_st_lvl() %>% 
       filter(storecode == input$store_id)
   })
-  
-  # store_product_facts <- eventReactive(input$store_id,{
-  #   
-  #   #req(input$store_id)
-  #   product_facts() %>%
-  #     filter(storecode == input$store_id)
-  # })
-  
   
   store_assortment    <- reactive(store_product_facts()$Productid)
   
@@ -284,9 +270,13 @@ server <- function(input, output, session) {
       filter(Productid %in% store_assortment()) %>% pull(id)
   })
   
-  chain_info          <- reactive({
-    
-    product_facts() %>%
+  chain_quantity      <- reactive({
+
+    req(input$category)
+
+    chain_facts_temp %>%
+      filter(Category == input$category) %>% 
+      #product_facts() %>%
       group_by(Productid) %>%
       summarise(chain_quantity = sum(total_quantity))
   })
@@ -320,28 +310,24 @@ server <- function(input, output, session) {
     
   })
   
-  analysis_table      <- reactive({
+  # As an eventReactive so as to depende only on the store_id
+  # Otherwise the table is recalculted because it depends on 
+  # other variables. We only need to retreive their value.
+  # Their value changes when the input$store_id changes. so no worries there
+  analysis_table      <- eventReactive(input$store_id, {
+    
     req(input$store_id)
-    print("now")
-    print(input$store_id)
-    
-    req(full_products())
-    
-    isolate(chain_facts <- chain_facts())
-    isolate(product_sub_table <- product_sub_table())
-    isolate(chain_info <- chain_info())
-    isolate(acting_sub <- acting_sub())
-    #n_store_products <- nrow(store_product_facts())
+
+    chain_facts <- chain_facts()
+    product_sub_table <- product_sub_table()
+    acting_sub <- acting_sub()
     
     # initial pct_within
-    isolate(
       pct_within        <- 
         subRatio() %>% 
         mutate(cross_status = if_else(Cross %in% store_assortment(), "In", "Out")) %>% 
         group_by(Target) %>% 
         summarise(pct_within = sum(SubRatio))
-    )
-    
     
     initial_table     <- 
       full_products() %>%
@@ -390,7 +376,7 @@ server <- function(input, output, session) {
           store_quantity = 0)
       ) %>%
       left_join(
-        chain_info
+        chain_quantity()
         , by = "Productid"
       ) %>%
       # bring the intial `pct_within`. This will be updated
@@ -431,18 +417,6 @@ server <- function(input, output, session) {
   })
   
   price_seg           <- reactive({
-    
-    # assortment() %>% 
-    #   left_join(
-    #     select(segments, Productid, price_seg)
-    #     , by = "Productid"
-    #   ) %>% 
-    #   #filter(assort_status == "In") %>% 
-    #   count(assort_status, price_seg) %>% 
-    #   na.omit() %>% 
-    #   mutate(pct = n/sum(n)) %>% 
-    #   select(-n) %>% 
-    #   spread(assort_status, pct)
     
     assortment() %>% 
       left_join(
@@ -590,7 +564,6 @@ server <- function(input, output, session) {
   
   # Outputs -----------------------------------------------------------------
   
-  
   output$products_in         <- renderPrint(selected_rows())
   
   output$final_quantity      <- renderText({
@@ -612,6 +585,8 @@ server <- function(input, output, session) {
   
   output$analysis_table      <- renderDT({
     
+    req(analysis_table())
+
     analysis_table() %>% 
       DT::datatable(
         caption = "The analysis table"
@@ -634,8 +609,10 @@ server <- function(input, output, session) {
           
         )
         , filter = "top"
-        #, selection =  list(selected = seq_len(nrow(store_product_facts())))
-        , selection = list(selected = initial_row_index())
+        
+        # Important to isolate. We don;t want a dependency on the row index.
+        # only on the analysis_table(). The row index changes when the store_id chhanges so we are fine
+        , selection = list(selected = isolate(initial_row_index()))
         
       ) %>%
       formatPercentage(
@@ -705,7 +682,6 @@ server <- function(input, output, session) {
 
   analysis_table_proxy       <- DT::dataTableProxy("analysis_table")
   
-  
   observeEvent( input$restore ,{
     
     shinyWidgets::confirmSweetAlert(
@@ -749,11 +725,11 @@ server <- function(input, output, session) {
   , label = "obs_analysisTable")
   
   
-  # Dash BoxValues ----------------------------------------------------------
+# Dash BoxValues ----------------------------------------------------------
   
   output$sales_before        <- renderText({
     
-    amount <- sales_before()
+    amount                   <- sales_before()
     
     paste0("Current salesvalue: ", euro(amount))
     
@@ -761,13 +737,13 @@ server <- function(input, output, session) {
   
   output$sales_after         <- renderText({
     
-    amount <- sales_after()
+    amount                   <- sales_after()
     
     paste0("After salesvalue: ", euro(amount))
     
   })
   
-  output$sales_beforeVB <- renderValueBox({
+  output$sales_beforeVB      <- renderValueBox({
     
     valueBox(
       euro(sales_before())
@@ -778,7 +754,7 @@ server <- function(input, output, session) {
     )
   })
   
-  output$sales_afterVB <- renderValueBox({
+  output$sales_afterVB       <- renderValueBox({
     
     valueBox(
       euro(sales_after())
@@ -789,7 +765,7 @@ server <- function(input, output, session) {
     )
   })
   
-  output$qty_beforeVB <- renderValueBox({
+  output$qty_beforeVB        <- renderValueBox({
     
     valueBox(
       qty_before()
@@ -800,7 +776,7 @@ server <- function(input, output, session) {
     )
   })
   
-  output$qty_afterVB <- renderValueBox({
+  output$qty_afterVB         <- renderValueBox({
     
     valueBox(
       qty_after()
@@ -811,7 +787,7 @@ server <- function(input, output, session) {
     )
   })
   
-  output$products_beforeVB <- renderValueBox({
+  output$products_beforeVB   <- renderValueBox({
     
     valueBox(
       length(store_assortment())
@@ -822,9 +798,9 @@ server <- function(input, output, session) {
     )
   })
   
-  output$products_afterVB <- renderValueBox({
+  output$products_afterVB    <- renderValueBox({
     
-    n_products <- assortment() %>% filter(assort_status == "In") %>% nrow()
+    n_products               <- assortment() %>% filter(assort_status == "In") %>% nrow()
     
     valueBox(
       n_products
@@ -886,39 +862,46 @@ server <- function(input, output, session) {
 
 # Filter the files -------------------------------------------------------
   
-  product_facts     <- reactive({
+  # To get the filtering to wirk ok 
+  # Break down the process -------------#
+  facts_cat        <- reactive({
     
     product_facts_temp %>% 
       filter(
         Category == input$category,
-        #Categ_col %in% input$cat_level,
-        Store_col == input$store_level
-             ) 
-    
-  })
-  
-  # to update the store codes in the Selection Widget
-  observeEvent(product_facts(),{
-    
-    #shinyjs::disable("store_id")
-    choices         <-  sort(unique(product_facts()$storecode))
-    
-    updateSelectInput(session, "store_id", choices = choices)
-    #shinyjs::enable("store_id")
-  })
-  
-  segments          <- reactive({
-    
-    #req(input$category)
-    
-    segments_temp %>% 
-      filter(
-        Category == input$category
+        Categ_col %in% input$cat_level
+        #Store_col == input$store_level
       ) 
     
   })
   
-  chain_facts <- reactive({
+  observeEvent(facts_cat(), {
+    choices <- unique(facts_cat()$Store_col)
+    updateSelectInput(session, "store_level", choices = choices)
+  })
+  
+  facts_st_lvl     <- reactive({
+    
+    req(input$store_level)
+    
+    facts_cat() %>% 
+      filter(
+        #Category == input$category,
+        #Categ_col %in% input$cat_level
+        Store_col == input$store_level
+      ) 
+    
+  })
+  
+  observeEvent(facts_st_lvl(), {
+    choices <- unique(facts_st_lvl()$storecode)
+    updateSelectInput(session, "store_id", choices = choices)
+  })
+  # -------------------------------------#
+  
+  chain_facts       <- reactive({
+    
+    req(input$category)
     
     chain_facts_temp %>% 
       filter(Category == input$category)
@@ -939,18 +922,14 @@ server <- function(input, output, session) {
   })
   
   full_products     <- reactive({
-    req(product_facts())
-    distinct(product_facts(), Productid)
+    req(chain_facts())
+    distinct(chain_facts(), Productid)
     })
   
-  chain_products    <- reactive({
-    req(product_facts())
-    
-    unique(product_facts()$Productid)
-    })
+  chain_products    <- reactive({pull(full_products())})
   
   chain_ranks       <- reactive({
-    
+    req(chain_facts())
     chain_facts() %>%
       select(Productid, cat_rank)
     
