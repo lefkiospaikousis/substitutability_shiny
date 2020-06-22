@@ -73,7 +73,8 @@ euro <- scales::dollar_format(
   prefix = "\u20ac", # the euro symbol
   suffix = "",
   big.mark = ",",
-  decimal.mark = "."
+  decimal.mark = ".",
+  accuracy = 1
 )
 
 
@@ -131,8 +132,8 @@ body <- dashboardBody(
     tabItem("inout"
             
             ,fluidRow(
-              column(5
-                     , valueBoxOutput("sales_beforeVB")
+              column(10,
+                      valueBoxOutput("sales_beforeVB")
                      , valueBoxOutput("qty_beforeVB")
                      , valueBoxOutput("products_beforeVB")
                      )
@@ -140,8 +141,8 @@ body <- dashboardBody(
             ),
             
             fluidRow(
-              column(5
-                     , valueBoxOutput("sales_afterVB")
+              column(10,
+                      valueBoxOutput("sales_afterVB")
                      , valueBoxOutput("qty_afterVB")
                      , valueBoxOutput("products_afterVB")
                      )
@@ -718,28 +719,28 @@ server <- function(input, output, session) {
   
 # Dash BoxValues ----------------------------------------------------------
   
-  output$sales_before        <- renderText({
-    
-    amount                   <- sales_before()
-    
-    paste0("Current salesvalue: ", euro(amount))
-    
-  })
-  
-  output$sales_after         <- renderText({
-    
-    amount                   <- sales_after()
-    
-    paste0("After salesvalue: ", euro(amount))
-    
-  })
+  # output$sales_before        <- renderText({
+  #   
+  #   amount                   <- sales_before()
+  #   
+  #   paste0("Current salesvalue: ", euro(amount))
+  #   
+  # })
+  # 
+  # output$sales_after         <- renderText({
+  #   
+  #   amount                   <- sales_after()
+  #   
+  #   paste0("After salesvalue: ", euro(amount))
+  #   
+  # })
   
   output$sales_beforeVB      <- renderValueBox({
     
     valueBox(
       euro(sales_before())
       , subtitle = "Sales before"
-      , icon = icon("money-bill")
+      #, icon = icon("money-bill")
       #, width = 5
       , color = col_box_before
     )
@@ -750,7 +751,7 @@ server <- function(input, output, session) {
     valueBox(
       euro(sales_after())
       , subtitle = "Sales after"
-      , icon = icon("money-bill")
+      #, icon = icon("money-bill")
       #, width = 5
       , color = col_box_after
     )
@@ -761,7 +762,7 @@ server <- function(input, output, session) {
     valueBox(
       qty_before()
       , subtitle = "Quantity before"
-      , icon = icon("diamond")
+      #, icon = icon("diamond")
       #, width = 5
       , color = col_box_before
     )
@@ -772,7 +773,7 @@ server <- function(input, output, session) {
     valueBox(
       qty_after()
       , subtitle = "Quantity after"
-      , icon = icon("diamond")
+      #, icon = icon("diamond")
       #, width = 5
       , color = col_box_after
     )
