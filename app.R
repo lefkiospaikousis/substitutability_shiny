@@ -15,7 +15,13 @@ library(tidyverse)
 
 # Read files --------------------------------------------------------------
 
-store_clusters <- read_csv("Data/store_cluster.csv")
+#store_clusters <- read_csv("Data/store_cluster.csv")
+
+categs_dim <- read_csv("Data/categs_dim.csv") %>% 
+  mutate_all(as.character)
+  
+stores_dim <- read_csv("Data/stores_dim.csv") %>% 
+  mutate_all(as.character)
 
 # READ column specifications
 source("R/column_specifications.R")
@@ -55,6 +61,17 @@ chain_facts_temp <-
     , segments_temp
     ) 
 
+# Named vector of categories
+categories_named <- 
+  left_join(
+    cat_level,
+    select(categs_dim, Category, Categ_Name)
+    , by = "Category"
+  ) %>% 
+  mutate(Categ_Name = paste0(Category, "-", Categ_Name)) %>% 
+  select(Categ_Name, Category) %>% 
+  deframe()
+
 
 # These columns are updated on users' click
 # the price_wtd needs to be here. If not the code breaks. can't find 
@@ -77,6 +94,26 @@ euro <- scales::dollar_format(
   accuracy = 1
 )
 
+timeoutSeconds <- 600
+
+inactivity <- sprintf("function idleTimer() {
+var t = setTimeout(logout, %s);
+window.onmousemove = resetTimer; // catches mouse movements
+window.onmousedown = resetTimer; // catches mouse movements
+window.onclick = resetTimer;     // catches mouse clicks
+window.onscroll = resetTimer;    // catches scrolling
+window.onkeypress = resetTimer;  //catches keyboard actions
+
+function logout() {
+Shiny.setInputValue('timeOut', '%ss')
+}
+
+function resetTimer() {
+clearTimeout(t);
+t = setTimeout(logout, %s);  // time is in milliseconds (1000 is 1 second)
+}
+}
+idleTimer();", timeoutSeconds*1000, timeoutSeconds, timeoutSeconds*1000)
 
 # Definitions -------------------------------------------------------------
 
@@ -100,17 +137,26 @@ sidebar <- dashboardSidebar(
                 multiple = TRUE
                 )
     
-    , selectInput("category", label = "Category", 
-                choices = unique(cat_level$Category)
-                )
+    , shinyWidgets::pickerInput("category", label = "Category",
+                              #choices = unique(cat_level$Category)
+                              choices = categories_named,
+                              options = list(`actions-box` = TRUE,
+                                             `live-Search`  = TRUE,
+                                             liveSearchStyle = "contains"
+                                             )
+                              )
     
-    , selectInput("store_level", label  = "Store level",
+    , selectInput("store_level", label  = "Group Level",
                   choices = NULL #unique(store_levels$Store_col),
                   )
 
-    , selectInput("store_id"
-                        , label = "Select a store/group"
-                        , choices =  NULL
+    , shinyWidgets::pickerInput("store_id",
+                                label = "Select a group (PLN)",
+                                choices =  NULL,
+                                options = list(`actions-box` = TRUE,
+                                               `live-Search`  = TRUE,
+                                               liveSearchStyle = "contains"
+                                )
     )
     
     , menuItem("In & Out", tabName = "inout", icon = icon("exchange"))
@@ -125,6 +171,7 @@ sidebar <- dashboardSidebar(
 
 body <- dashboardBody(
   
+  tags$script(inactivity),  
   shinyjs::useShinyjs(),
   
   tabItems(
@@ -145,6 +192,7 @@ body <- dashboardBody(
                       valueBoxOutput("sales_afterVB")
                      , valueBoxOutput("qty_afterVB")
                      , valueBoxOutput("products_afterVB")
+                     #, infoBoxOutput("sales_diff")
                      )
             )
             , p(" ")
@@ -179,20 +227,31 @@ ui <- dashboardPage(header, sidebar, body, title = "RZ SUB")
 
 server <- function(input, output, session) {
   
+  # https://stackoverflow.com/questions/33839543/shiny-server-session-time-out-doesnt-work
+  observeEvent(input$timeOut, { 
+    print(paste0("Session (", session$token, ") timed out at: ", Sys.time()))
+    showModal(modalDialog(
+      title = "Timeout",
+      paste0("Session timeout due to ", input$timeOut, " inactivity -", Sys.time(),
+            "\nRefresh your browser to reload the application"),
+      footer = NULL
+    ))
+    session$close()
+  })
   # Storecode or groupings of stores, i.e. CHAIN, cluster etc..
   # Ithink it should have either Storecode or non-Storecode
-  facts_mode <- reactiveVal()
-  
-  observeEvent(input$store_level, {
-    
-    if(input$store_level == "Storecode"){
-      mode <- "store"
-    } else {
-      mode <- "group"
-    }
-    
-    facts_mode(mode)
-  })
+  # facts_mode <- reactiveVal()
+  # 
+  # observeEvent(input$store_level, {
+  #   
+  #   if(input$store_level == "Storecode"){
+  #     mode <- "store"
+  #   } else {
+  #     mode <- "group"
+  #   }
+  #   
+  #   facts_mode(mode)
+  # })
   
   sales_before        <- reactive({
     
@@ -204,18 +263,19 @@ server <- function(input, output, session) {
     
   })
   sales_after         <- reactive({
-    
     input$store_id
     adjusted_quantities() %>% 
       summarise(
-        sales = sum(sales)
+        sales = sum(sales, na.rm = TRUE)
       ) %>% pull(sales)
   })
   qty_before          <- reactive({
-     sum(store_product_facts()$total_quantity)
+    input$store_id
+     sum(store_product_facts()$total_quantity, na.rm = TRUE)
   })
   qty_after           <- reactive({
-    sum(adjusted_quantities()$quantity_new) %>% round()
+    input$store_id
+    sum(adjusted_quantities()$quantity_new, na.rm = TRUE) %>% round()
   })
   out_of_assortment   <- reactive({
     
@@ -244,6 +304,8 @@ server <- function(input, output, session) {
 
     facts_st_lvl() %>% 
       filter(storecode == input$store_id)
+    
+    
   })
   
   store_assortment    <- reactive(store_product_facts()$Productid)
@@ -268,7 +330,6 @@ server <- function(input, output, session) {
 
     chain_facts_temp %>%
       filter(Category == input$category) %>% 
-      #product_facts() %>%
       group_by(Productid) %>%
       summarise(chain_quantity = sum(total_quantity))
   })
@@ -302,11 +363,12 @@ server <- function(input, output, session) {
     
   })
   
-  # As an eventReactive so as to depende only on the store_id
+  # As an eventReactive so as to depend only on the store_product_facts
+  # that is the lowest level of filtering.
   # Otherwise the table is recalculted because it depends on 
   # other variables. We only need to retreive their value.
   # Their value changes when the input$store_id changes. so no worries there
-  analysis_table      <- eventReactive(input$store_id, {
+  analysis_table      <- eventReactive(store_product_facts(), {
     
     req(input$store_id)
 
@@ -323,7 +385,7 @@ server <- function(input, output, session) {
     
     initial_table     <- 
       full_products() %>%
-      mutate(storecode  = input$store_id) %>% 
+      mutate(Group  = input$store_id) %>% 
       left_join(
         acting_sub
         , by = "Productid"
@@ -401,7 +463,13 @@ server <- function(input, output, session) {
         sales = quantity_new * price_wtd
         
       ) %>% 
-      select(Category, storecode, Productid, everything() )
+      left_join(
+        categs_dim[c("Category", "Categ_Name")]
+        , by = "Category"
+      ) %>% 
+      mutate(Category = paste0(Category, "-", Categ_Name)) %>% 
+      select(-Categ_Name) %>% 
+      select(Category, Group, Productid, everything() )
     
     initial_table
 
@@ -415,11 +483,11 @@ server <- function(input, output, session) {
         select(chain_facts(), Productid, price_seg)
         , by = "Productid"
       ) %>% 
-    janitor::tabyl(price_seg, assort_status) %>% 
+      janitor::tabyl(price_seg, assort_status) %>% 
       janitor::adorn_totals("col") %>% 
       janitor::adorn_percentages() %>% 
       janitor::adorn_pct_formatting() %>% 
-      janitor::adorn_ns() 
+      janitor::adorn_ns()
   })
   
   # Get the order of columns
@@ -435,6 +503,7 @@ server <- function(input, output, session) {
   
   adjusted_quantities <- reactive({
     
+    input$Category
     input$store_id
     
     temp              <-   
@@ -757,10 +826,21 @@ server <- function(input, output, session) {
     )
   })
   
+  # output$sales_diff <- renderInfoBox({
+  #   
+  #   pct_change <- scales::percent(1 - sales_after()/sales_before())
+  #   
+  #   infoBox(
+  #     title = "Change",
+  #     value = euro(sales_after()),
+  #     subtitle = paste0("% change", pct_change)
+  #   )
+  # })
+  
   output$qty_beforeVB        <- renderValueBox({
     
     valueBox(
-      qty_before()
+      scales::comma(qty_before())
       , subtitle = "Quantity before"
       #, icon = icon("diamond")
       #, width = 5
@@ -771,7 +851,7 @@ server <- function(input, output, session) {
   output$qty_afterVB         <- renderValueBox({
     
     valueBox(
-      qty_after()
+      scales::comma(qty_after())
       , subtitle = "Quantity after"
       #, icon = icon("diamond")
       #, width = 5
@@ -886,8 +966,16 @@ server <- function(input, output, session) {
   })
   
   observeEvent(facts_st_lvl(), {
-    choices <- unique(facts_st_lvl()$storecode)
-    updateSelectInput(session, "store_id", choices = choices)
+    
+    storecodes <- unique(facts_st_lvl()$storecode)
+    
+      choices <- 
+        stores_dim %>% 
+      filter(storecode %in% storecodes) %>% 
+      select(StoreName, storecode) %>% 
+      deframe()
+    
+    shinyWidgets::updatePickerInput(session, "store_id", choices = choices)
   })
   # -------------------------------------#
   
