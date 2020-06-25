@@ -132,14 +132,15 @@ sidebar <- dashboardSidebar(
   sidebarMenu(
     
     shinyWidgets::pickerInput("cat_level", label = "Category hierarchy",
-                choices  = c(unique(cat_level$Categ_col)),
-                selected = c(unique(cat_level$Categ_col)),
-                multiple = TRUE
+                choices  = c("ALL", unique(cat_level$Categ_col)),
+                #selected = c(unique(cat_level$Categ_col)),
+                selected = "ALL",
+                #multiple = TRUE
                 )
     
     , shinyWidgets::pickerInput("category", label = "Category",
                               #choices = unique(cat_level$Category)
-                              choices = categories_named,
+                              choices = NULL, # categories_named,
                               options = list(`actions-box` = TRUE,
                                              `live-Search`  = TRUE,
                                              liveSearchStyle = "contains"
@@ -298,15 +299,6 @@ server <- function(input, output, session) {
   
 # Reactive Processes ------------------------------------------------------
 
-  store_product_facts <- reactive({
-
-    req(input$store_id)
-
-    facts_st_lvl() %>% 
-      filter(storecode == input$store_id)
-    
-    
-  })
   
   store_assortment    <- reactive(store_product_facts()$Productid)
   
@@ -503,6 +495,7 @@ server <- function(input, output, session) {
   
   adjusted_quantities <- reactive({
     
+    req(analysis_table())
     input$Category
     input$store_id
     
@@ -788,22 +781,6 @@ server <- function(input, output, session) {
   
 # Dash BoxValues ----------------------------------------------------------
   
-  # output$sales_before        <- renderText({
-  #   
-  #   amount                   <- sales_before()
-  #   
-  #   paste0("Current salesvalue: ", euro(amount))
-  #   
-  # })
-  # 
-  # output$sales_after         <- renderText({
-  #   
-  #   amount                   <- sales_after()
-  #   
-  #   paste0("After salesvalue: ", euro(amount))
-  #   
-  # })
-  
   output$sales_beforeVB      <- renderValueBox({
     
     valueBox(
@@ -934,20 +911,40 @@ server <- function(input, output, session) {
 
 # Filter the files -------------------------------------------------------
   
-  # To get the filtering to wirk ok 
+  # To get the filtering to work ok 
   # Break down the process -------------#
+  
+  facts_cat_level    <- reactive({
+
+        if(input$cat_level == "ALL"){
+      product_facts_temp
+    } else {
+      filter(product_facts_temp, Categ_col == input$cat_level)  
+    }
+
+  })
+  
+  observeEvent(facts_cat_level(), {
+
+    choices <- categories_named[categories_named %in% unique(facts_cat_level()$Category)]
+    updatePickerInput(session, "category", choices = choices)
+    
+  })
+  
   facts_cat        <- reactive({
+    
+    req(input$category)
     
     product_facts_temp %>% 
       filter(
         Category == input$category,
-        Categ_col %in% input$cat_level
+       # Categ_col %in% input$cat_level
         #Store_col == input$store_level
-      ) 
-    
+      )  
   })
   
   observeEvent(facts_cat(), {
+    
     choices <- unique(facts_cat()$Store_col)
     updateSelectInput(session, "store_level", choices = choices)
   })
@@ -977,6 +974,19 @@ server <- function(input, output, session) {
     
     shinyWidgets::updatePickerInput(session, "store_id", choices = choices)
   })
+  
+  
+  store_product_facts <- reactive({
+
+    req(facts_st_lvl())
+    req(input$store_id)
+    
+    facts_st_lvl() %>% 
+      filter(storecode == input$store_id)
+    
+    
+  })
+  
   # -------------------------------------#
   
   chain_facts       <- reactive({
@@ -989,6 +999,7 @@ server <- function(input, output, session) {
   
   subRatio          <- reactive({
     
+    req(input$category)
     subRatio_temp %>% 
       filter(Category == input$category) 
     
