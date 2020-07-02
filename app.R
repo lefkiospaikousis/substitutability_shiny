@@ -4,12 +4,18 @@
 
 # Libraries ---------------------------------------------------------------
 
+# Sotos added this call (02/07/2020). If fixed the problem. Not sure why
+library(readr)
+# The app loads the tidyverse before readng any files
+
+
 library(shiny)
 library(DT)
 library(shinydashboard)
 library(shinyWidgets)
-#library(shinyjs)
-#library(scales) causes problems in the IKI server
+library(shinyjs)
+# library(scales) 
+# causes problems in the IKI server. I call scales::fun()
 library(tidyverse)
 
 
@@ -45,15 +51,13 @@ categories <-
     list(a,b,c), intersect
   )
 
-# filter the data to the vlid categories
-subRatio_temp      <- filter(subRatio_temp, Category %in% categories,
-                             !is.na(SubRatio))
+# filter the data to the valid categories in case there is a mismatch
+# between the files 
+subRatio_temp      <- filter(subRatio_temp, Category %in% categories,!is.na(SubRatio))
 product_facts_temp <- filter(product_facts_temp, Category %in% categories)
 segments_temp      <- filter(segments_temp, Category %in% categories)
-
-cat_level <- segments_temp %>% distinct(Category, Categ_col)
-
-store_levels <- distinct(product_facts_temp, Category, Categ_col, Store_col)
+cat_level          <- segments_temp %>% distinct(Category, Categ_col)
+store_levels       <- distinct(product_facts_temp, Category, Categ_col, Store_col)
 
 chain_facts_temp <- 
   left_join(
