@@ -5,8 +5,9 @@
 # Libraries ---------------------------------------------------------------
 
 # Sotos added this call (02/07/2020). If fixed the problem. Not sure why
-library(readr)
+# library(readr)
 # The app loads the tidyverse before readng any files
+# I think using source(..., local = TRUE) in the app.R, is the correct approach
 
 
 library(shiny)
@@ -30,7 +31,7 @@ stores_dim <- read_csv("Data/stores_dim.csv") %>%
   mutate_all(as.character)
 
 # READ column specifications
-source("R/column_specifications.R")
+source("R/column_specifications.R", local = TRUE)
 
 subRatio_temp      <- readr::read_csv("Data/SubRatio.csv", col_types = col_specs_subRatio)
 product_facts_temp <- readr::read_csv("Data/product_facts.csv", col_types = col_specs_facts)
@@ -167,6 +168,7 @@ sidebar <- dashboardSidebar(
     , menuItem("In & Out", tabName = "inout", icon = icon("exchange"))
     , menuItem("Sub Ratios", tabName = "subratios", icon = icon("percent"))
     , menuItem("Analytics", tabName = "analytics", icon = icon("chart-line"))
+    , menuItem("Data Dictionay", tabName = "dictionary", icon = icon("book"))
     , br()
     , actionButton("restore", "Restore assortment", icon = icon("undo"))
 
@@ -203,7 +205,15 @@ body <- dashboardBody(
             , p(" ")
             , h4("Table of quantitites")
             , downloadButton("down_adjusted", "Download")
-            , div(style = 'overflow-x: scroll', dataTableOutput("analysis_table"))
+            #, div(style = 'overflow-x: scroll;overflow-y: scroll', dataTableOutput("analysis_table"))
+            ,column(10
+                   , box(
+                     dataTableOutput("analysis_table")
+                     , width = NULL
+                   )
+              
+            )
+
             
             ),
     tabItem("subratios"
@@ -219,6 +229,17 @@ body <- dashboardBody(
                  tableOutput("price_seg")
                  , width = 5
             )
+            # ,box(
+            #   title = "test",
+            #   dataTableOutput("assortment")
+            #   , width = NULL
+            #   #,style = "height:500px;scrollY = `200px`;overflow-x: scroll;"
+            # )
+            
+    ),
+    tabItem("dictionary",
+            p("Dictionary")
+            
             
     )
   )
@@ -639,7 +660,12 @@ server <- function(input, output, session) {
   
   output$adjusted_quantities <- renderDT(adjusted_quantities())
   
-  output$assortment          <- renderDT(assortment())
+  output$assortment          <- renderDT({
+    
+    assortment() %>% 
+      DT::datatable(options = list(paging = FALSE, scrollX = TRUE, scrollY = "200px")
+                    
+                    )})
   
   output$analysis_table      <- renderDT({
     
@@ -664,7 +690,7 @@ server <- function(input, output, session) {
           #     "}")
           #   )
           # )
-          
+          scrollX = TRUE, scrollY = "500px"
         )
         , filter = "top"
         
