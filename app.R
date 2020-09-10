@@ -677,6 +677,7 @@ server <- function(input, output, session) {
         , style = "bootstrap"
         #, colnames = column_names
         # extensions = "Buttons"
+        , rownames = FALSE
         ,options = list(
           # dom = "Bfrtip",
           # pageLength= 300,
@@ -804,6 +805,7 @@ server <- function(input, output, session) {
     replaceData(analysis_table_proxy, newDt
                 , clearSelection = "none"
                 , resetPaging = FALSE
+                , rownames = FALSE
     )
   }
   , label = "obs_analysisTable")
