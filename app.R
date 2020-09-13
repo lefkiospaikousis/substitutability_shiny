@@ -1139,6 +1139,7 @@ server <- function(input, output, session) {
   
   product_sub_table <- reactive({
     subRatio() %>%
+      mutate(Cross = paste0(Cross, "-", CrossProdName)) %>% 
       group_by(Target) %>%
       # create the ranking
       mutate(rank = rank(-SubRatio)) %>%
