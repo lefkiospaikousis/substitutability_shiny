@@ -20,6 +20,14 @@ library(shinyjs)
 library(tidyverse)
 
 
+# Read functions -----------------------------------------------------------
+
+# NOTE:! In shiny 1.5.0 all code in ~R foldre are automatically sourced
+# Don;t know what is happening in IKI server though..
+# TODO Check iki server shiny version
+source("R/functions.R")
+
+
 # Read files --------------------------------------------------------------
 
 #store_clusters <- read_csv("Data/store_cluster.csv")
@@ -36,6 +44,10 @@ source("R/column_specifications.R", local = TRUE)
 subRatio_temp      <- readr::read_csv("Data/SubRatio.csv", col_types = col_specs_subRatio)
 product_facts_temp <- readr::read_csv("Data/product_facts.csv", col_types = col_specs_facts)
 segments_temp      <- readr::read_csv("Data/segments.csv", col_types = col_specs_segments) 
+
+# Data dictionary
+dictionary <- openxlsx::read.xlsx("Data/data_dictionary.xlsx") %>% as_tibble()
+
 
 # not used yet
 source("R/column_names.R")
@@ -78,11 +90,17 @@ categories_named <-
   deframe()
 
 
+# Variable groups ---------------------------------------------------------
+
+vars_percent <- c("store_share", "store_share_new", "chain_share", "pct_within",
+                  "RFM_555", "penetration","pct_promo_sales"
+                  )
+
 # These columns are updated on users' click
 # the price_wtd needs to be here. If not the code breaks. can't find 
 # price_wtd to subset in the updting the DT
 # TODO FIND out why!!
-vars_update <- c("qty_loss", "qty_gain", "status", 
+vars_update <- c("qty_loss", "qty_gain", "Action", 
                  "exp_demand", "quantity_new", 
                  "store_share_new", "pct_within", "price_wtd"
                  ,"sales"
@@ -98,6 +116,27 @@ euro <- scales::dollar_format(
   decimal.mark = ".",
   accuracy = 1
 )
+
+# To move this into separate R file, need to turn app into a package
+recreate_analysis_table <- function(initial_data,
+                                    adjusted_qnt,
+                                    vars_update,
+                                    column_order){
+  initial_data %>%
+    # drop old columns
+    select(-all_of(vars_update)) %>%
+    left_join(
+      adjusted_qnt
+      ,by = c("Productid" = "Cross")
+    ) %>%
+    # re arrnge to match the intial table
+    select(all_of(column_order))
+
+}
+
+
+# Timeout -----------------------------------------------------------------
+
 
 timeoutSeconds <- 600
 
@@ -125,6 +164,7 @@ idleTimer();", timeoutSeconds*1000, timeoutSeconds, timeoutSeconds*1000)
 # Valuebox colours
 col_box_before <- "aqua"
 col_box_after  <- "orange"
+
 
 
 # UI ----------------------------------------------------------------------
@@ -201,18 +241,32 @@ body <- dashboardBody(
                      , valueBoxOutput("products_afterVB")
                      #, infoBoxOutput("sales_diff")
                      )
-            )
-            , p(" ")
-            , h4("Table of quantitites")
-            , downloadButton("down_adjusted", "Download")
-            #, div(style = 'overflow-x: scroll;overflow-y: scroll', dataTableOutput("analysis_table"))
-            ,column(10
-                   , box(
-                     dataTableOutput("analysis_table")
-                     , width = NULL
-                   )
+            ),
+            fluidRow(
+              column(10
+                      , h4("Table of quantitites")
+                      , downloadButton("down_adjusted", "Download")
+                      , box(
+                        dataTableOutput("analysis_table")
+                        , width = NULL
+                      )
+
+              ),
+              column(2
+                     , htmlOutput("column_order2_UI")
+                     
+                     )
               
             )
+            # ,column(10
+            #         , h4("Table of quantitites")
+            #         , downloadButton("down_adjusted", "Download")
+            #         , box(
+            #           dataTableOutput("analysis_table")
+            #           , width = NULL
+            #         )
+            #         
+            # )
 
             
             ),
@@ -238,8 +292,13 @@ body <- dashboardBody(
             
     ),
     tabItem("dictionary",
-            p("Dictionary")
-            
+            fluidRow(
+              column(8,
+                     h4("The data dictionary"),
+                     DTOutput("dictionary")
+                     , offset = 1
+                     )
+            )
             
     )
   )
@@ -372,7 +431,7 @@ server <- function(input, output, session) {
       rowid_to_column() %>%
       transmute(
         Productid,
-        assort_status = if_else(rowid %in% selected_rows(), "In", "Out"),
+        assort_status = if_else(rowid %in% selected_rows(), "In", "delist"),
         quantity      = store_quantity,
         new_product   = if_else(Productid %in% out_of_assortment(), TRUE, FALSE),
         exp_demand
@@ -396,7 +455,7 @@ server <- function(input, output, session) {
     # initial pct_within
       pct_within        <- 
         subRatio() %>% 
-        mutate(cross_status = if_else(Cross %in% store_assortment(), "In", "Out")) %>% 
+        mutate(cross_status = if_else(Cross %in% store_assortment(), "In", "delist")) %>% 
         group_by(Target) %>% 
         summarise(pct_within = sum(SubRatio))
     
@@ -456,19 +515,19 @@ server <- function(input, output, session) {
         , by = c("Productid" = "Target")
       ) %>% 
       mutate(
-        # initialise status- this will be updated
-        status = if_else(Productid %in% store_assortment(), "In", "Out")
+        # initialise Action- this will be updated
+        Action = if_else(Productid %in% store_assortment(), "In", "delist")
       ) %>%
       mutate(
         # info for the user
-        status_crnt = if_else(Productid %in% store_assortment(), "Yes", "No")
+        Listing_status = if_else(Productid %in% store_assortment(), "Yes", "No")
       ) %>%
       mutate(
         store_share = store_quantity / sum(store_quantity, na.rm = TRUE),
         chain_share = chain_quantity / sum(chain_quantity)
       ) %>%
-      mutate(exp_demand = if_else(status_crnt == "No",
-                                  sum(store_quantity) / (1 - sum(chain_share[status_crnt == "No"]))*chain_share,
+      mutate(exp_demand = if_else(Listing_status == "No",
+                                  sum(store_quantity) / (1 - sum(chain_share[Listing_status == "No"]))*chain_share,
                                   store_quantity
       )) %>%
       # add the columns that will be updted
@@ -511,12 +570,24 @@ server <- function(input, output, session) {
   column_order        <- reactive({
     
     req(analysis_table())
-    
+    print(input$column_order2)
     #print(names(analysis_table()))
     names(analysis_table())
     
     
   })
+  
+  column_order2 <- reactive({
+
+    sortable::rank_list(
+      text = "Change the column ordering",
+      labels = names(analysis_table()),
+      input_id = "pop_reorder"
+    )
+
+  })
+  
+  output$column_order2_UI <- renderUI(column_order2())
   
   adjusted_quantities <- reactive({
     
@@ -535,7 +606,7 @@ server <- function(input, output, session) {
                fill = list(SubRatio =0)
       ) %>% 
       
-      ## add the new assortment status and sales (if was in assortment)
+      ## add the new assortment Action and sales (if was in assortment)
       # for Target
       left_join(
         select(assortment(),
@@ -558,7 +629,7 @@ server <- function(input, output, session) {
       ) %>%
       mutate(
         cross_gain = if_else(
-          target_status == "Out",
+          target_status == "delist",
           target_quantity * SubRatio,
           0
         ),
@@ -587,7 +658,7 @@ server <- function(input, output, session) {
       left_join(
         select(assortment(),
                Cross  = Productid,
-               status = assort_status,
+               Action = assort_status,
                exp_demand
         )
         , by = "Cross"
@@ -599,7 +670,7 @@ server <- function(input, output, session) {
       ) %>% 
       mutate(
         quantity_new = if_else(
-          status == "In",
+          Action == "In",
           exp_demand - qty_loss + qty_gain,
           0
         )
@@ -676,12 +747,12 @@ server <- function(input, output, session) {
         caption = "The analysis table"
         , style = "bootstrap"
         #, colnames = column_names
-        # extensions = "Buttons"
+        #, extensions = "ColReorder" #  messes up with formatting of columns
         , rownames = FALSE
         ,options = list(
           # dom = "Bfrtip",
           # pageLength= 300,
-          # buttons = c("excel")
+          # colReorder = list(realtime = FALSE), # TRUE,#messes up wwith formating of columns
           # columnDefs = list(list(
           #   targets = 2,
           #   render = JS(
@@ -701,8 +772,7 @@ server <- function(input, output, session) {
         
       ) %>%
       formatPercentage(
-        columns = c("store_share", "store_share_new", "chain_share", "pct_within",
-                    "RFM_555", "penetration","pct_promo_sales")
+        columns = vars_percent
         , digits = 2
       ) %>%
       formatRound(
@@ -731,11 +801,29 @@ server <- function(input, output, session) {
     subRatio() %>% 
       mutate_at(vars(Target, Cross), ~ as.character(.)) %>% 
       mutate(SubRatio = round(SubRatio, 3)) %>% 
-      datatable( filter = "top") %>% 
+      datatable( filter = "top",
+                 rownames = FALSE) %>% 
       formatPercentage(
         columns = c("SubRatio")
         , digits = 2
       ) 
+  })
+  
+  output$dictionary <- renderDT({
+    
+    datatable(
+      dictionary,
+      options = list(
+        scrollX = TRUE, scrollY = "700px",
+        pageLength  = 50,
+        paging = FALSE
+      ),rownames = FALSE,
+
+        colnames  = c("Name" = "col_id",
+                      "Short name"  = "col_name",
+                      "Full description" = "full_description")
+        
+    )
   })
   
   output$table_totals        <- renderTable(table_totals())
@@ -773,7 +861,7 @@ server <- function(input, output, session) {
       session = session,
       inputId = "confirm_restore",
       title = "Restore selections to original assortment?",
-      text = "This will cancel all your in&out selections, and restore the selections to the store original assortment"
+      text = "This will cancel all your list/delist selections, and restore the selections to the store original assortment"
     )
 
 
@@ -895,26 +983,14 @@ server <- function(input, output, session) {
 
 # Downloads ---------------------------------------------------------------
 
-  
-  # output$excel <- downloadHandler(
-  #   filename = function(){
-  #     paste("data-", Sys.Date(), ".csv", sep="")
-  #   },
-  #   content = function(file){
-  #     write_excel_csv(
-  #       analysis_table() %>% 
-  #         rename(Productid = Cross), file
-  #       )
-  #   }
-  # )
-  
   output$down_adjusted <- downloadHandler(
     filename = function(){
-      paste("In_Outs","-Category_", input$category,"-Store_", input$store_id, ".csv", sep="")
+      paste("In_Outs","-Category_", input$category,"-Store_", input$store_id, ".xlsx", sep="")
     },
     content = function(file){
       
-      # recreate the table. arghhl!!!!!
+      # recreate the table. arghhl!!!!! 
+      # TODO take it out as a function
       newDt <-
         analysis_table() %>%
         # drop old columns
@@ -927,7 +1003,8 @@ server <- function(input, output, session) {
         select(all_of(column_order()))
       
       
-      write_excel_csv(newDt, file)
+      #write_excel_csv(newDt, file)
+      save_as_excel(data = newDt, filename  = file, vars_pct = vars_percent)
     }
   )
   
