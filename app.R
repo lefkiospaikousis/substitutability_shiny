@@ -100,6 +100,8 @@ chain_facts_temp <-
     , segments_temp
     ) 
 
+max_salesDate <- max(product_facts_temp$last_date, na.rm = TRUE)
+
 # Named vector of categories
 categories_named <- 
   left_join(
@@ -320,6 +322,10 @@ body <- dashboardBody(
                      # , valueBoxOutput("prodStores_afterVB")
                      # #, infoBoxOutput("sales_diff")
                      )
+            ),
+            fluidRow(
+              column(10, textOutput("max_salesDate"))
+              
             ),
             fluidRow(
               column(10
@@ -915,11 +921,17 @@ server <- function(input, output, session) {
     )
   })
   
-
+  output$max_salesDate <- renderText({
+    
+    paste0("Max Sales Date: ", format(max_salesDate,"%d/%m/%Y"))
+    
+    
+    })
 # Observers ---------------------------------------------------------------
 
 
   analysis_table_proxy       <- DT::dataTableProxy("analysis_table")
+  
   
   observeEvent( input$restore ,{
     
