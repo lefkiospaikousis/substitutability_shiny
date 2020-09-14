@@ -3,11 +3,13 @@
 
 # Sotos added this call (02/07/2020). If fixed the problem. Not sure why
 # The app loads the tidyverse before readng any files
-library(readr)
+# library(readr)
+# I think using source(..., local = TRUE) in the app.R, is the correct approach
 # SubRatio #
 # All characters.
+library(readr)
 col_specs_subRatio <- 
-  cols(
+  readr::cols(
     Category       = col_character(),
     Target         = col_character(),
     TargetProdName = col_character(),
@@ -33,8 +35,8 @@ col_specs_facts <-
     days_index      = col_double(),
     weeks_sold      = col_double(),
     days_sold       = col_double(),
-    first_date      = col_date(format = ""),
-    last_date       = col_date(format = ""),
+    first_date      = col_date(format = "%d/%m/%Y"),
+    last_date       = col_date(format = "%d/%m/%Y"),
     Wt1             = col_double(),
     promo_sales     = col_double(),
     price_wtd       = col_double(),
@@ -64,7 +66,7 @@ col_specs_facts <-
 # Segments #
 
 col_specs_segments <- 
-  cols(
+  readr::cols(
     Productid           = col_character(),
     Height              = col_double(),
     Width               = col_double(),
