@@ -53,6 +53,28 @@ dictionary <- openxlsx::read.xlsx("Data/data_dictionary.xlsx") %>% as_tibble()
 source("R/column_names.R")
 
 
+# Refactoring the ValueBoxes
+VBs_names <- c("sales", "qty", "products", "prodStores")
+
+before_VBs <- paste0(VBs_names, "_beforeVB")
+after_VBs  <- paste0(VBs_names, "_afterVB")
+
+width_VB  = round(12/length(before_VBs))
+
+VBs_before <- 
+  
+  tagList(
+    
+    map(before_VBs, ~ shinydashboard::valueBoxOutput(., width = width_VB))
+  )
+
+VBs_after <- 
+  
+  tagList(
+    
+    map(after_VBs, ~ shinydashboard::valueBoxOutput(., width = width_VB))
+  )
+
 # Valid categories ---------------------------------------------------------
 
 a = unique(subRatio_temp$Category)
@@ -117,11 +139,30 @@ euro <- scales::dollar_format(
   accuracy = 1
 )
 
+
+# wrapper function around ValueBox to change the font size
+valueBox2 <- function(value, subtitle, icon = NULL, color,...){
+  
+  
+  shinydashboard::valueBox(
+    
+    value  = p(value, style= "font-size: 16px;"),
+    subtitle = subtitle,
+    icon = icon,
+    color = color,
+    ... # other args passed to valueBox
+    
+  )
+  
+}
+
+
 # To move this into separate R file, need to turn app into a package
 recreate_analysis_table <- function(initial_data,
                                     adjusted_qnt,
                                     vars_update,
                                     column_order){
+  temp <- 
   initial_data %>%
     # drop old columns
     select(-all_of(vars_update)) %>%
@@ -132,7 +173,32 @@ recreate_analysis_table <- function(initial_data,
     # re arrnge to match the intial table
     select(all_of(column_order))
 
+  # Alter the Action column according to User requirements
+  # depending on the level (Chain, Planogram/ Store)
+  if(rvalues$level == "Chain"){
+    newDt <- temp %>%
+      mutate(
+        # in the chain, the Listing sttus is always YES
+        Action = if_else(Listing_status ==  "Yes" & Action == "In", "", "delist")
+      )
+  } else {
+    newDt <- temp %>% 
+      mutate(
+        Action   = case_when(
+          # Do nothing if 
+          Listing_status == "No" & Action ==  "Out" ~ "",
+          Listing_status == "Yes" & Action ==  "In" ~ "",
+          # Change accordingly
+          Listing_status == "Yes" & Action == "Out" ~ "delist",
+          Listing_status == "No" & Action == "In" ~ "list",
+          TRUE ~ "missed it" #  hopefully i haven;t missed something :)
+        )
+      )
+  }
+  
+  newDt
 }
+
 
 
 # Timeout -----------------------------------------------------------------
@@ -220,6 +286,13 @@ body <- dashboardBody(
   
   tags$script(inactivity),  
   shinyjs::useShinyjs(),
+  shinyjs::inlineCSS(list('tr' = 'cursor: pointer;')),
+  
+  #height of the value boxes
+  tags$head(tags$style(HTML(".small-box {height: 50%}"))),
+  # changing the size does not work. I used a wrapper function for the ValueBox
+  #tags$p(tags$style(HTML(".small-box  {font-size: 10px;}"))),
+  
   
   tabItems(
     
@@ -227,19 +300,25 @@ body <- dashboardBody(
             
             ,fluidRow(
               column(10,
-                      valueBoxOutput("sales_beforeVB")
-                     , valueBoxOutput("qty_beforeVB")
-                     , valueBoxOutput("products_beforeVB")
+                     
+                     VBs_before
+                     #  valueBoxOutput("sales_beforeVB", width = 3)
+                     # , valueBoxOutput("qty_beforeVB", width = 3)
+                     # , valueBoxOutput("products_beforeVB", width = 3)
+                     # , valueBoxOutput("prodStores_beforeVB", width = 3)
                      )
               
             ),
             
             fluidRow(
               column(10,
-                      valueBoxOutput("sales_afterVB")
-                     , valueBoxOutput("qty_afterVB")
-                     , valueBoxOutput("products_afterVB")
-                     #, infoBoxOutput("sales_diff")
+                     
+                     VBs_after
+                     #  valueBoxOutput("sales_afterVB")
+                     # , valueBoxOutput("qty_afterVB")
+                     # , valueBoxOutput("products_afterVB")
+                     # , valueBoxOutput("prodStores_afterVB")
+                     # #, infoBoxOutput("sales_diff")
                      )
             ),
             fluidRow(
@@ -312,6 +391,14 @@ ui <- dashboardPage(header, sidebar, body, title = "RZ SUB")
 
 server <- function(input, output, session) {
   
+  rvalues <- reactiveValues(
+    level = NULL
+  )
+  
+  observeEvent(input$store_level, {
+    rvalues$level = input$store_level
+  })
+  
   # https://stackoverflow.com/questions/33839543/shiny-server-session-time-out-doesnt-work
   observeEvent(input$timeOut, { 
     print(paste0("Session (", session$token, ") timed out at: ", Sys.time()))
@@ -338,30 +425,6 @@ server <- function(input, output, session) {
   #   facts_mode(mode)
   # })
   
-  sales_before        <- reactive({
-    
-    analysis_table() %>% 
-      summarise(
-        sales = sum(sales, na.rm = TRUE)
-      ) %>% pull(sales)
-    
-    
-  })
-  sales_after         <- reactive({
-    input$store_id
-    adjusted_quantities() %>% 
-      summarise(
-        sales = sum(sales, na.rm = TRUE)
-      ) %>% pull(sales)
-  })
-  qty_before          <- reactive({
-    input$store_id
-     sum(store_product_facts()$total_quantity, na.rm = TRUE)
-  })
-  qty_after           <- reactive({
-    input$store_id
-    sum(adjusted_quantities()$quantity_new, na.rm = TRUE) %>% round()
-  })
   out_of_assortment   <- reactive({
     
     req(store_product_facts())
@@ -374,6 +437,7 @@ server <- function(input, output, session) {
       pull(Productid)
     
   })
+  
   store_ranks         <- reactive({
     req(input$store_id)
     store_product_facts() %>%
@@ -431,9 +495,10 @@ server <- function(input, output, session) {
       rowid_to_column() %>%
       transmute(
         Productid,
-        assort_status = if_else(rowid %in% selected_rows(), "In", "delist"),
+        assort_status = if_else(rowid %in% selected_rows(), "In", "Out"),
         quantity      = store_quantity,
         new_product   = if_else(Productid %in% out_of_assortment(), TRUE, FALSE),
+        dist_stores,
         exp_demand
       )
     
@@ -447,7 +512,7 @@ server <- function(input, output, session) {
   analysis_table      <- eventReactive(store_product_facts(), {
     
     req(input$store_id)
-
+    
     chain_facts <- chain_facts()
     product_sub_table <- product_sub_table()
     acting_sub <- acting_sub()
@@ -455,7 +520,7 @@ server <- function(input, output, session) {
     # initial pct_within
       pct_within        <- 
         subRatio() %>% 
-        mutate(cross_status = if_else(Cross %in% store_assortment(), "In", "delist")) %>% 
+        mutate(cross_status = if_else(Cross %in% store_assortment(), "In", "Out")) %>% 
         group_by(Target) %>% 
         summarise(pct_within = sum(SubRatio))
     
@@ -476,6 +541,7 @@ server <- function(input, output, session) {
                first_date,
                last_date,
                pct_promo_sales,
+               dist_stores,
                store_quantity = total_quantity
         )
         , by = "Productid"
@@ -516,7 +582,7 @@ server <- function(input, output, session) {
       ) %>% 
       mutate(
         # initialise Action- this will be updated
-        Action = if_else(Productid %in% store_assortment(), "In", "delist")
+        Action = if_else(Productid %in% store_assortment(), "In", "Out")
       ) %>%
       mutate(
         # info for the user
@@ -629,7 +695,7 @@ server <- function(input, output, session) {
       ) %>%
       mutate(
         cross_gain = if_else(
-          target_status == "delist",
+          target_status == "Out",
           target_quantity * SubRatio,
           0
         ),
@@ -751,7 +817,7 @@ server <- function(input, output, session) {
         , rownames = FALSE
         ,options = list(
           # dom = "Bfrtip",
-          # pageLength= 300,
+          paging = FALSE, #pageLength= 300,
           # colReorder = list(realtime = FALSE), # TRUE,#messes up wwith formating of columns
           # columnDefs = list(list(
           #   targets = 2,
@@ -890,97 +956,197 @@ server <- function(input, output, session) {
       # re arrnge to match the intial table
       select(all_of(column_order()))
     
+    # Alter the Action column according to User requirements
+    # depending on the level (Chain, Planogram/ Store)
+    if(rvalues$level == "Chain"){
+      newDt <- newDt %>%
+        mutate(
+          # in the chain, the Listing sttus is always YES
+          Action = if_else(Listing_status ==  "Yes" & Action == "In", "", "delist")
+        )
+    } else {
+      newDt <- newDt %>% 
+        mutate(
+          Action   = case_when(
+            # Do nothing if 
+            Listing_status == "No" & Action ==  "Out" ~ "",
+            Listing_status == "Yes" & Action ==  "In" ~ "",
+            # Change accordingly
+            Listing_status == "Yes" & Action == "Out" ~ "delist",
+            Listing_status == "No" & Action == "In" ~ "list",
+            TRUE ~ "missed it" #  hopefully i haven;t missed something :)
+          )
+        )
+    }
+    
     replaceData(analysis_table_proxy, newDt
                 , clearSelection = "none"
                 , resetPaging = FALSE
                 , rownames = FALSE
     )
+    
+    # This is to scroll to the updated row -NOT Working
+    # https://github.com/rstudio/DT/issues/519
+    shinyjs::runjs(
+      sprintf(
+        "$('#analysis_table').find('.dataTable').DataTable().row(%s).scrollTo();",
+        max(0, input$tbl_rows_selected - 1)
+      )
+    )
+    
   }
   , label = "obs_analysisTable")
   
   
 # Dash BoxValues ----------------------------------------------------------
   
-  output$sales_beforeVB      <- renderValueBox({
+  
+  sales_before        <- reactive({
     
-    valueBox(
+    analysis_table() %>% 
+      summarise(
+        sales = sum(sales, na.rm = TRUE)
+      ) %>% pull(sales)
+    
+    
+  })
+  sales_after         <- reactive({
+    input$store_id
+    adjusted_quantities() %>% 
+      summarise(
+        sales = sum(sales, na.rm = TRUE)
+      ) %>% pull(sales)
+  })
+  qty_before          <- reactive({
+    input$store_id
+    sum(store_product_facts()$total_quantity, na.rm = TRUE)
+  })
+  qty_after           <- reactive({
+    input$store_id
+    sum(adjusted_quantities()$quantity_new, na.rm = TRUE) %>% round()
+  })
+  assort_size_before  <- reactive({
+    length(store_assortment())
+    })
+  assort_size_after   <- reactive({
+    assortment() %>% 
+      filter(assort_status == "In") %>% 
+      nrow()
+    })
+  prodStores_before   <- reactive({
+    assortment() %>% 
+      summarise(sum(dist_stores)) %>% pull()
+  })
+  prodStores_after    <- reactive({
+    assortment() %>% 
+      filter(assort_status == "In") %>% 
+      summarise(sum(dist_stores)) %>% 
+      pull()
+  })
+  
+  
+  # OUTPOUT VB. Here, I must use the names in 'VBs_names'outside the server
+  
+  output$sales_beforeVB         <- renderValueBox({
+    
+    valueBox2(
       euro(sales_before())
       , subtitle = "Sales before"
       #, icon = icon("money-bill")
-      #, width = 5
+      , width = 2
       , color = col_box_before
     )
   })
   
-  output$sales_afterVB       <- renderValueBox({
+  output$sales_afterVB          <- renderValueBox({
     
-    valueBox(
-      euro(sales_after())
+    pct_diff <- scales::label_percent(accuracy = 0.1)(sales_after()/sales_before()-1)
+    value =  paste0(euro(sales_after()),  " (", pct_diff, ")")
+    
+    valueBox2(
+      value # euro(sales_after())
       , subtitle = "Sales after"
       #, icon = icon("money-bill")
-      #, width = 5
+      , width = 2
       , color = col_box_after
     )
   })
   
-  # output$sales_diff <- renderInfoBox({
-  #   
-  #   pct_change <- scales::percent(1 - sales_after()/sales_before())
-  #   
-  #   infoBox(
-  #     title = "Change",
-  #     value = euro(sales_after()),
-  #     subtitle = paste0("% change", pct_change)
-  #   )
-  # })
-  
-  output$qty_beforeVB        <- renderValueBox({
+  output$qty_beforeVB           <- renderValueBox({
     
-    valueBox(
+    valueBox2(
       scales::comma(qty_before())
       , subtitle = "Quantity before"
       #, icon = icon("diamond")
-      #, width = 5
+      , width = 2
       , color = col_box_before
     )
   })
   
-  output$qty_afterVB         <- renderValueBox({
+  output$qty_afterVB            <- renderValueBox({
+
+    pct_diff <- scales::label_percent(accuracy = 0.1)(qty_after()/qty_before()-1)
+    value =  paste0(scales::comma_format()(qty_after()),  " (", pct_diff, ")")
     
-    valueBox(
-      scales::comma(qty_after())
+    valueBox2(
+      value #scales::comma(qty_after())
       , subtitle = "Quantity after"
       #, icon = icon("diamond")
-      #, width = 5
+      , width = 2
       , color = col_box_after
     )
   })
   
-  output$products_beforeVB   <- renderValueBox({
+  output$products_beforeVB      <- renderValueBox({
     
-    valueBox(
-      length(store_assortment())
+    valueBox2(
+      assort_size_before()
       , subtitle = "# Products before"
       , icon = icon("tally")
-      #, width = 5
+      , width = 2
       , color = col_box_before
     )
   })
   
-  output$products_afterVB    <- renderValueBox({
+  output$products_afterVB       <- renderValueBox({
     
-    n_products               <- assortment() %>% filter(assort_status == "In") %>% nrow()
+    pct_diff <- scales::label_percent(accuracy = 0.1)(assort_size_after()/assort_size_before()-1)
+    value =  paste0(assort_size_after(),  " (", pct_diff, ")")
     
-    valueBox(
-      n_products
+    valueBox2(
+      value # assort_size_after()
       , subtitle = "# Products after"
       , icon = icon("tally")
-      #, width = 5
+      , width = 2
       , color = col_box_after
     )
   })
   
+  output$prodStores_beforeVB    <- renderValueBox({
+    
+    valueBox2(
+      prodStores_before()
+      , subtitle = "#Products multiplied by #stores before"
+      , icon = icon("tally")
+      , width = 2
+      , color = col_box_before
+    )
+  })
 
+  output$prodStores_afterVB     <- renderValueBox({
+
+    pct_diff <- scales::label_percent(accuracy = 0.1)(prodStores_after()/prodStores_before()-1)
+    value =  paste0(prodStores_after(),  " (", pct_diff, ")")
+    
+    valueBox2(
+      value # prodStores_after()
+      , subtitle = "#Products multiplied by #stores after"
+      , icon = icon("tally")
+      , width = 2
+      , color = col_box_after
+    )
+  })
+  
 # Downloads ---------------------------------------------------------------
 
   output$down_adjusted <- downloadHandler(
@@ -1002,7 +1168,28 @@ server <- function(input, output, session) {
         # re arrnge to match the intial table
         select(all_of(column_order()))
       
-      
+      # Alter the Action column according to User requirements
+      # depending on the level (Chain, Planogram/ Store)
+      if(rvalues$level == "Chain"){
+        newDt <- newDt %>%
+          mutate(
+            # in the chain, the Listing sttus is always YES
+            Action = if_else(Listing_status ==  "Yes" & Action == "In", "", "delist")
+          )
+      } else {
+        newDt <- newDt %>% 
+          mutate(
+            Action   = case_when(
+              # Do nothing if 
+              Listing_status == "No" & Action ==  "Out" ~ "",
+              Listing_status == "Yes" & Action ==  "In" ~ "",
+              # Change accordingly
+              Listing_status == "Yes" & Action == "Out" ~ "delist",
+              Listing_status == "No" & Action == "In" ~ "list",
+              TRUE ~ "missed it" #  hopefully i haven;t missed something :)
+            )
+          )
+      }
       #write_excel_csv(newDt, file)
       save_as_excel(data = newDt, filename  = file, vars_pct = vars_percent)
     }
