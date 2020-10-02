@@ -120,6 +120,12 @@ vars_percent <- c("store_share", "store_share_new", "chain_share", "pct_within",
                   "RFM_555", "penetration","pct_promo_sales"
                   )
 
+vars_round <- c("qty_loss", "qty_gain", "quantity_new", "exp_demand", "Wt1",
+                "price_wtd" ,"price_uom"
+                )
+
+vars_currency <- c("sales")
+
 # These columns are updated on users' click
 # the price_wtd needs to be here. If not the code breaks. can't find 
 # price_wtd to subset in the updting the DT
@@ -130,6 +136,9 @@ vars_update <- c("qty_loss", "qty_gain", "Action",
                  ,"sales"
 )
 
+
+# These columns stay on the table despite the user's selection
+vars_stay <- c("Category", "Productid", "Action", "sales")
 
 # Functions ---------------------------------------------------------------
 
@@ -242,7 +251,7 @@ header <- dashboardHeader(title = "RZ Sub", titleWidth = 200)
 sidebar <- dashboardSidebar(
   
   width = 200,
-  sidebarMenu(
+  sidebarMenu(id =  "side",
     
     shinyWidgets::pickerInput("cat_level", label = "Category hierarchy",
                 choices  = c("ALL", unique(cat_level$Categ_col)),
@@ -279,6 +288,7 @@ sidebar <- dashboardSidebar(
     , menuItem("Data Dictionay", tabName = "dictionary", icon = icon("book"))
     , br()
     , actionButton("restore", "Restore assortment", icon = icon("undo"))
+    , uiOutput("vars_show")
 
   )
   
@@ -331,6 +341,7 @@ body <- dashboardBody(
               column(10
                       , h4("Table of quantitites")
                       , downloadButton("down_adjusted", "Download")
+                      #, textOutput("sortable_results")
                       , box(
                         dataTableOutput("analysis_table")
                         , width = NULL
@@ -338,21 +349,11 @@ body <- dashboardBody(
 
               ),
               column(2
-                     , htmlOutput("column_order2_UI")
+                     , htmlOutput("sortable_UI")
                      
                      )
               
             )
-            # ,column(10
-            #         , h4("Table of quantitites")
-            #         , downloadButton("down_adjusted", "Download")
-            #         , box(
-            #           dataTableOutput("analysis_table")
-            #           , width = NULL
-            #         )
-            #         
-            # )
-
             
             ),
     tabItem("subratios"
@@ -619,8 +620,14 @@ server <- function(input, output, session) {
       select(-Categ_Name) %>% 
       select(Category, Group, Productid, everything() )
     
-    initial_table
-
+    #if(is.null(input$pop_reorder)){
+      initial_table
+    #} else {
+    #  initial_table %>% 
+    #    relocate(column_order())
+    #  
+    #}
+    
     
   })
   
@@ -640,26 +647,53 @@ server <- function(input, output, session) {
   
   # Get the order of columns
   column_order        <- reactive({
-    
     req(analysis_table())
-    print(input$column_order2)
-    #print(names(analysis_table()))
-    names(analysis_table())
+    print("in column order")
+    input$pop_reorder
+    #print(input$pop_reorder)
     
+    if(!is.null(input$pop_reorder)){
+      hidden_cols <- setdiff(names(analysis_table()), input$pop_reorder)
+      cols <- c(input$pop_reorder,hidden_cols)
+      
+    } else {
+      
+      cols <- names(analysis_table())
+    }
+    #print(cols)
+    #print(names(analysis_table()))
+    #names(analysis_table())
+    cols
     
   })
   
-  column_order2 <- reactive({
-
+  # column_order2 <- reactive({
+  #   print("in here")
+  #   sortable::rank_list(
+  #     text = "Change the column ordering",
+  #     labels =  c(vars_stay, input$vars_show),  #names(analysis_table()),
+  #     input_id = "pop_reorder"
+  #   )
+  # 
+  # })
+  # 
+  output$sortable_UI <- renderUI({
+    
+    req(input$arrange_cols)
+    
+    print("in sortable")
+    print(isolate(input$pop_reorder))
+    
+    
     sortable::rank_list(
       text = "Change the column ordering",
-      labels = names(analysis_table()),
+      labels =  c(vars_stay, input$vars_show),  #names(analysis_table()),
       input_id = "pop_reorder"
     )
-
-  })
+    
+    })
   
-  output$column_order2_UI <- renderUI(column_order2())
+  #output$sortable_results <- renderPrint(input$pop_reorder)
   
   adjusted_quantities <- reactive({
     
@@ -848,13 +882,11 @@ server <- function(input, output, session) {
         , digits = 2
       ) %>%
       formatRound(
-        c("qty_loss", "qty_gain", "quantity_new", "exp_demand", "Wt1"
-          , "price_wtd" ,"price_uom"
-        )
+        columns=  vars_round
         , digits = 2
       ) %>% 
       formatCurrency(
-        c("sales")
+        columns = vars_currency
         , currency = "\u20ac"
       )
     
@@ -881,7 +913,7 @@ server <- function(input, output, session) {
       ) 
   })
   
-  output$dictionary <- renderDT({
+  output$dictionary          <- renderDT({
     
     datatable(
       dictionary,
@@ -904,21 +936,27 @@ server <- function(input, output, session) {
   
   output$vars_show           <- renderUI({
     
+    if(input$side == "inout"){
     list(
-      h3("Select columns to show in table"),
+      #h3("Select columns"),
       
       shinyWidgets::pickerInput(
-        "pickvars_show",
-        "Available columns",
-        choices = names(analysis_table()),
-        selected = names(analysis_table()),
+        "vars_show",
+        "Select columns",
+        choices = setdiff(names(analysis_table()),  vars_stay),
+        selected = setdiff(names(analysis_table()),  vars_stay),
         multiple = TRUE,
         options = list(`actions-box` = TRUE,
                        `live-Search`  = TRUE,
-                       liveSearchStyle = "contains"
+                       liveSearchStyle = "contains",
+                       title = "Click & select",
+                       VirtualScroll  = TRUE
         )
       )
+      #, actionButton("hide_cols", "Apply col selection", icon = icon("check-circle"), width = "170px")
+      #, checkboxInput("arrange_cols", "Rearrange columns?")
     )
+    } else NULL
   })
   
   output$max_salesDate <- renderText({
@@ -954,9 +992,18 @@ server <- function(input, output, session) {
     
   })
   
+  # Update the Table
+  observeEvent(input$vars_show, {
+    
+      cols <- match(c(vars_stay, input$vars_show), names(analysis_table()))-1L
+    showCols(analysis_table_proxy, show = cols, reset = TRUE )
+  }, ignoreNULL = FALSE #need in case the UnselectALL is selected
+  )
+  
+  
   observeEvent(selected_rows(),{
     
-    
+    print(column_order())
     newDt <-
       analysis_table() %>%
       # drop old columns
@@ -1047,12 +1094,12 @@ server <- function(input, output, session) {
     })
   prodStores_before   <- reactive({
     assortment() %>% 
-      summarise(sum(dist_stores)) %>% pull()
+      summarise(sum(dist_stores, na.rm = TRUE)) %>% pull()
   })
   prodStores_after    <- reactive({
     assortment() %>% 
       filter(assort_status == "In") %>% 
-      summarise(sum(dist_stores)) %>% 
+      summarise(sum(dist_stores, na.rm = TRUE)) %>% 
       pull()
   })
   
