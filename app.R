@@ -25,7 +25,7 @@ library(tidyverse)
 # NOTE:! In shiny 1.5.0 all code in ~R foldre are automatically sourced
 # Don;t know what is happening in IKI server though..
 # TODO Check iki server shiny version
-source("R/functions.R")
+#source("R/functions.R")
 
 
 # Read files --------------------------------------------------------------
@@ -39,7 +39,7 @@ stores_dim <- read_csv("Data/stores_dim.csv") %>%
   mutate_all(as.character)
 
 # READ column specifications
-source("R/column_specifications.R", local = TRUE)
+#source("R/column_specifications.R", local = TRUE)
 
 subRatio_temp      <- readr::read_csv("Data/SubRatio.csv", col_types = col_specs_subRatio)
 product_facts_temp <- readr::read_csv("Data/product_facts.csv", col_types = col_specs_facts)
