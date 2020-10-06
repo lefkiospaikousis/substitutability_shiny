@@ -35,8 +35,8 @@ col_specs_facts <-
     days_index      = col_double(),
     weeks_sold      = col_double(),
     days_sold       = col_double(),
-    first_date      = col_date(format = "%d/%m/%Y"),
-    last_date       = col_date(format = "%d/%m/%Y"),
+    first_date      = col_date(format = ""), # %d/%m/%Y
+    last_date       = col_date(format = ""), #%d/%m/%Y
     Wt1             = col_double(),
     promo_sales     = col_double(),
     price_wtd       = col_double(),
