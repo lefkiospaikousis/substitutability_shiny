@@ -648,7 +648,7 @@ server <- function(input, output, session) {
   # Get the order of columns
   column_order        <- reactive({
     req(analysis_table())
-    print("in column order")
+    #print("in column order")
     input$pop_reorder
     #print(input$pop_reorder)
     
@@ -681,8 +681,8 @@ server <- function(input, output, session) {
     
     req(input$arrange_cols)
     
-    print("in sortable")
-    print(isolate(input$pop_reorder))
+    #print("in sortable")
+    #print(isolate(input$pop_reorder))
     
     
     sortable::rank_list(
@@ -1003,7 +1003,7 @@ server <- function(input, output, session) {
   
   observeEvent(selected_rows(),{
     
-    print(column_order())
+    #print(column_order())
     newDt <-
       analysis_table() %>%
       # drop old columns
