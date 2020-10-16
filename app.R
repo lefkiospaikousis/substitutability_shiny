@@ -45,13 +45,14 @@ subRatio_temp      <- readr::read_csv("Data/SubRatio.csv", col_types = col_specs
 product_facts_temp <- readr::read_csv("Data/product_facts.csv", col_types = col_specs_facts)
 segments_temp      <- readr::read_csv("Data/segments.csv", col_types = col_specs_segments) 
 
+
 # fix the damn dates
-product_facts_temp <- 
-product_facts_temp %>% 
-  mutate(
-    first_date = readr::parse_date(first_date, format = "%d/%m/%Y"),
-    last_date = readr::parse_date(last_date ,  format = "%d/%m/%Y")
-  )
+# product_facts_temp <- 
+# product_facts_temp %>% 
+#   mutate(
+#     first_date = readr::parse_date(first_date, format = "%d/%m/%Y"),
+#     last_date = readr::parse_date(last_date ,  format = "%d/%m/%Y")
+#   )
 
 # Data dictionary
 dictionary <- openxlsx::read.xlsx("Data/data_dictionary.xlsx") %>% as_tibble()
