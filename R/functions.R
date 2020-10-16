@@ -1,5 +1,14 @@
 
-
+#' Save the analysis table as an excel Workbook
+#'
+#' @param data The analysis table
+#' @param filename String. The filename of the Workbook
+#' @param vars_pct String. vector of colnames to be formatted as Percentages
+#'
+#' @return An excel workbook with 1 sheet  named 'data'
+#' @export
+#'
+#' @examples
 save_as_excel <- function(data, filename, vars_pct){
   
   
@@ -10,20 +19,15 @@ save_as_excel <- function(data, filename, vars_pct){
   )
   
   openxlsx::addWorksheet(wb, sheetName = "data")
-  #openxlsx::addWorksheet(wb, sheetName = "SubRatios")
-  
-  iris_new <- iris %>% mutate(Sepal.Length = Sepal.Length/10) %>%  as_tibble()
   
   style_pct <- openxlsx::createStyle(numFmt = "PERCENTAGE")
   
   dt_rows <- nrow(data)
   
-  
   openxlsx::writeData(wb, "data",data)
   
   # need the indices of the columns to format as percentage
   col_indices <-match(vars_pct, names(data))
-  
   
   openxlsx::addStyle(wb, 
                      sheet = "data", 
