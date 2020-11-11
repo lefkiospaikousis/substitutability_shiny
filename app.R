@@ -19,7 +19,7 @@ library(shinyjs)
 # causes problems in the IKI server. I call scales::fun()
 library(tidyverse)
 
-
+options(dplyr.summarise.inform = FALSE)
 # Read functions -----------------------------------------------------------
 
 # NOTE:! In shiny 1.5.0 all code in ~R foldre are automatically sourced
@@ -129,9 +129,11 @@ vars_percent <- c("store_share", "store_share_new", "chain_share", "pct_within",
                   "RFM_555", "penetration","pct_promo_sales"
                   )
 
-vars_round <- c("qty_loss", "qty_gain", "quantity_new", "exp_demand", "Wt1",
-                "price_wtd" ,"price_uom"
+vars_round_0 <- c("qty_loss", "qty_gain", "quantity_new", 
+                  "exp_demand", "store_quantity", "chain_quantity"
                 )
+
+vars_round_2 <- c("Wt1","price_wtd" ,"price_uom")
 
 vars_currency <- c("sales")
 
@@ -403,7 +405,7 @@ body <- dashboardBody(
 
 ui <- dashboardPage(header, sidebar, body, title = "RZ SUB")
 
-# Server ------------------------------------------------------------------
+# Server ----------------------------------------------------------------####
 
 server <- function(input, output, session) {
   
@@ -889,14 +891,26 @@ server <- function(input, output, session) {
       formatPercentage(
         columns = vars_percent
         , digits = 2
+        , dec.mark = ","
+        , mark = " "
       ) %>%
       formatRound(
-        columns=  vars_round
+        columns=  vars_round_2
         , digits = 2
+        , dec.mark = ","
+        , mark = " "
+      ) %>% 
+      formatRound(
+        columns=  vars_round_0
+        , digits = 0
+        , dec.mark = ","
+        , mark = " "
       ) %>% 
       formatCurrency(
         columns = vars_currency
         , currency = "\u20ac"
+        , dec.mark = ","
+        , mark = "."
       )
     
   })
@@ -1058,8 +1072,9 @@ server <- function(input, output, session) {
     shinyjs::runjs(
       sprintf(
         "$('#analysis_table').find('.dataTable').DataTable().row(%s).scrollTo();",
-        max(0, input$tbl_rows_selected - 1)
+        max(0, input$analysis_table_rows_selected - 1)
       )
+     
     )
     
   }
