@@ -41,9 +41,9 @@ stores_dim <- read_csv("Data/stores_dim.csv") %>%
 # READ column specifications
 #source("R/column_specifications.R", local = TRUE)
 
-subRatio_temp      <- readr::read_csv("Data/SubRatio.csv", col_types = col_specs_subRatio)
-product_facts_temp <- readr::read_csv("Data/product_facts.csv", col_types = col_specs_facts)
-segments_temp      <- readr::read_csv("Data/segments.csv", col_types = col_specs_segments) 
+subRatio_temp      <- readr::read_csv("newData/SubRatio.csv", col_types = col_specs_subRatio)
+product_facts_temp <- readr::read_csv("newData/product_facts.csv", col_types = col_specs_facts)
+segments_temp      <- readr::read_csv("newData/segments.csv", col_types = col_specs_segments) 
 
 
 # fix the damn dates
@@ -109,6 +109,7 @@ chain_facts_temp <-
     , segments_temp
     ) 
 
+min_salesDate <- min(product_facts_temp$first_date, na.rm = TRUE)
 max_salesDate <- max(product_facts_temp$last_date, na.rm = TRUE)
 
 # Named vector of categories
@@ -345,15 +346,16 @@ body <- dashboardBody(
                      )
             ),
             fluidRow(
-              column(10, textOutput("max_salesDate"))
+              column(10, textOutput("data_period"))
               
             ),
             fluidRow(
               column(10
-                      , h4("Table of quantitites")
-                      , downloadButton("down_adjusted", "Download")
+                      #, h4("Table of quantitites")
+                      
                       #, textOutput("sortable_results")
                       , box(
+                        downloadButton("down_adjusted", "Download"),
                         dataTableOutput("analysis_table")
                         , width = NULL
                       )
@@ -560,7 +562,8 @@ server <- function(input, output, session) {
                last_date,
                pct_promo_sales,
                dist_stores,
-               store_quantity = total_quantity
+               store_quantity = total_quantity,
+               Facings
         )
         , by = "Productid"
       ) %>%
@@ -575,8 +578,11 @@ server <- function(input, output, session) {
                price_uom,
                ProductName,
                Wt1,
-               Facings,
-               RFM_555
+               #Facings,
+               RFM_555,
+               STATUS,
+               Centimeters,
+               Active_months
         )
         , by = "Productid"
       ) %>% 
@@ -982,9 +988,9 @@ server <- function(input, output, session) {
     } else NULL
   })
   
-  output$max_salesDate <- renderText({
+  output$data_period <- renderText({
     
-    paste0("Max Sales Date: ", format(max_salesDate,"%d/%m/%Y"))
+    paste0("Data Period: ", format(min_salesDate,"%d/%m/%Y"), " - ", format(max_salesDate,"%d/%m/%Y"))
     
     
     })
@@ -1274,7 +1280,7 @@ server <- function(input, output, session) {
           )
       }
       #write_excel_csv(newDt, file)
-      save_as_excel(data = newDt, filename  = file, vars_pct = vars_percent)
+      save_as_excel(data = newDt, filename  = file, vars_pct = vars_percent, vars_rnd2 = vars_round_2)
     }
   )
   
@@ -1294,8 +1300,8 @@ server <- function(input, output, session) {
   # Break down the process -------------#
   
   facts_cat_level    <- reactive({
-
-        if(input$cat_level == "ALL"){
+    
+    if(input$cat_level == "ALL"){
       product_facts_temp
     } else {
       filter(product_facts_temp, Categ_col == input$cat_level)  
