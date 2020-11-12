@@ -885,7 +885,7 @@ server <- function(input, output, session) {
           #     "}")
           #   )
           # )
-          scrollX = TRUE, scrollY = "500px"
+          scrollX = TRUE, scrollY = "600px"
         )
         , filter = "top"
         
@@ -1414,6 +1414,18 @@ server <- function(input, output, session) {
   n_products        <- reactive(nrow(chain_facts()))
   
   product_sub_table <- reactive({
+    # subRatio() %>%
+    #   mutate(Cross = paste0(Cross, "-", CrossProdName)) %>% 
+    #   group_by(Target) %>%
+    #   # create the ranking
+    #   mutate(rank = rank(-SubRatio)) %>%
+    #   top_n(2, wt = SubRatio) %>%
+    #   mutate(rank = if_else(rank == 1, "Primary_Sub", "Secondary_Sub")) %>%
+    #   select(Target, Cross, rank) %>% 
+    #   #select(-SubRatio) %>%
+    #   spread(rank, Cross)
+    
+    
     subRatio() %>%
       mutate(Cross = paste0(Cross, "-", CrossProdName)) %>% 
       group_by(Target) %>%
@@ -1422,9 +1434,11 @@ server <- function(input, output, session) {
       top_n(2, wt = SubRatio) %>%
       mutate(rank = if_else(rank == 1, "Primary_Sub", "Secondary_Sub")) %>%
       select(Target, Cross, rank) %>% 
-      #select(-SubRatio) %>%
-      spread(rank, Cross)
+      spread(rank, Cross) %>% 
+      separate(Primary_Sub, c("PrimarySub_code","PrimarySub_name"),sep = "-") %>% 
+      separate(Secondary_Sub, c("SecondarySub_code","SecondarySub_name"),sep = "-")
     
+      
     
   })
   
