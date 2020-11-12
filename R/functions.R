@@ -1,5 +1,6 @@
 
-#' Save the analysis table as an excel Workbook
+#' Export to EXCEL
+#' This functions saves the analysis table as an excel Workbook
 #'
 #' @param data The analysis table
 #' @param filename String. The filename of the Workbook
@@ -9,7 +10,7 @@
 #' @export
 #'
 #' @examples
-save_as_excel <- function(data, filename, vars_pct){
+save_as_excel <- function(data, filename, vars_pct, vars_rnd2){
   
   
   wb <- openxlsx::createWorkbook(
@@ -21,22 +22,32 @@ save_as_excel <- function(data, filename, vars_pct){
   openxlsx::addWorksheet(wb, sheetName = "data")
   
   style_pct <- openxlsx::createStyle(numFmt = "PERCENTAGE")
+  style_round_2 <- openxlsx::createStyle(numFmt = "0.00")
+  
   
   dt_rows <- nrow(data)
   
   openxlsx::writeData(wb, "data",data)
   
-  # need the indices of the columns to format as percentage
-  col_indices <-match(vars_pct, names(data))
+  # need the indices of the columns to format
+  col_ind_pct    <-match(vars_pct, names(data))
+  col_ind_round2 <-match(vars_rnd2, names(data))
   
   openxlsx::addStyle(wb, 
                      sheet = "data", 
                      style = style_pct,
                      rows = 2:(dt_rows+1), 
-                     cols = col_indices,  
+                     cols = col_ind_pct,  
                      gridExpand = TRUE
   )
   
+  openxlsx::addStyle(wb, 
+                     sheet = "data", 
+                     style = style_round_2,
+                     rows = 2:(dt_rows+1), 
+                     cols = col_ind_round2,  
+                     gridExpand = TRUE
+  )
   
   openxlsx::saveWorkbook(wb, file = filename, overwrite = TRUE)
   
