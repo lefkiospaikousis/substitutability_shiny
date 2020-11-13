@@ -107,6 +107,7 @@ chain_facts_temp <-
   left_join(
     filter(product_facts_temp, Store_col == "Chain")
     , segments_temp
+    , by = c("Productid", "Category", "Categ_col")
     ) 
 
 min_salesDate <- min(product_facts_temp$first_date, na.rm = TRUE)
@@ -299,7 +300,6 @@ sidebar <- dashboardSidebar(
     , menuItem("Analytics", tabName = "analytics", icon = icon("chart-line"))
     , menuItem("Data Dictionay", tabName = "dictionary", icon = icon("book"))
     , br()
-    , actionButton("restore", "Restore assortment", icon = icon("undo"))
     , uiOutput("vars_show")
 
   )
@@ -345,17 +345,17 @@ body <- dashboardBody(
                      # #, infoBoxOutput("sales_diff")
                      )
             ),
-            fluidRow(
-              column(10, textOutput("data_period"))
-              
-            ),
+            # fluidRow(
+            #   column(10, textOutput("data_period"))
+            #   
+            # ),
             fluidRow(
               column(10
                       #, h4("Table of quantitites")
                       
                       #, textOutput("sortable_results")
                       , box(
-                        downloadButton("down_adjusted", "Download"),
+                        textOutput("data_period"),
                         dataTableOutput("analysis_table")
                         , width = NULL
                       )
@@ -867,8 +867,8 @@ server <- function(input, output, session) {
 
     analysis_table() %>% 
       DT::datatable(
-        caption = "The analysis table"
-        , style = "bootstrap"
+        #caption = "The analysis table"
+        style = "bootstrap"
         #, colnames = column_names
         #, extensions = "ColReorder" #  messes up with formatting of columns
         , rownames = FALSE
@@ -885,7 +885,7 @@ server <- function(input, output, session) {
           #     "}")
           #   )
           # )
-          scrollX = TRUE, scrollY = "600px"
+          scrollX = TRUE, scrollY = "700px"
         )
         , filter = "top"
         
@@ -968,20 +968,30 @@ server <- function(input, output, session) {
     if(input$side == "inout"){
     list(
       #h3("Select columns"),
+      hr(style ="colour:white" ),
       
       shinyWidgets::pickerInput(
         "vars_show",
-        "Select columns",
+        "",
         choices = setdiff(names(analysis_table()),  vars_stay),
         selected = setdiff(names(analysis_table()),  vars_stay),
         multiple = TRUE,
         options = list(`actions-box` = TRUE,
                        `live-Search`  = TRUE,
+                       `selected-text-format`= "count",
+                       `count-selected-text` = "{0} columns selected",
                        liveSearchStyle = "contains",
                        title = "Click & select",
                        VirtualScroll  = TRUE
         )
-      )
+      ),
+      actionButton("restore", "Restore assortment", icon = icon("undo"), width = '170px'),
+      #  Download
+      downloadButton("down_adjusted", "Download", class = "butt"),
+      tags$head(tags$style(".butt{margin: 10px 10px 10px 15px;} .butt{padding: 6px 80px 6px 12px")),
+      tags$head(tags$style("#down_adjustef{colour: #337ab7;}")),
+      hr(style ="colour:white" )
+      
       #, actionButton("hide_cols", "Apply col selection", icon = icon("check-circle"), width = "170px")
       #, checkboxInput("arrange_cols", "Rearrange columns?")
     )
