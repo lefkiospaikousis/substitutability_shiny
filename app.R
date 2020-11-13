@@ -153,76 +153,6 @@ vars_update <- c("qty_loss", "qty_gain", "Action",
 # These columns stay on the table despite the user's selection
 vars_stay <- c("Category", "Productid", "Action", "sales")
 
-# Functions ---------------------------------------------------------------
-
-euro <- scales::dollar_format(
-  prefix = "\u20ac", # the euro symbol
-  suffix = "",
-  big.mark = ",",
-  decimal.mark = ".",
-  accuracy = 1
-)
-
-
-# wrapper function around ValueBox to change the font size
-valueBox2 <- function(value, subtitle, icon = NULL, color,...){
-  
-  
-  shinydashboard::valueBox(
-    
-    value  = p(value, style= "font-size: 16px;"),
-    subtitle = subtitle,
-    icon = icon,
-    color = color,
-    ... # other args passed to valueBox
-    
-  )
-  
-}
-
-
-# To move this into separate R file, need to turn app into a package
-recreate_analysis_table <- function(initial_data,
-                                    adjusted_qnt,
-                                    vars_update,
-                                    column_order){
-  temp <- 
-  initial_data %>%
-    # drop old columns
-    select(-all_of(vars_update)) %>%
-    left_join(
-      adjusted_qnt
-      ,by = c("Productid" = "Cross")
-    ) %>%
-    # re arrnge to match the intial table
-    select(all_of(column_order))
-
-  # Alter the Action column according to User requirements
-  # depending on the level (Chain, Planogram/ Store)
-  if(rvalues$level == "Chain"){
-    newDt <- temp %>%
-      mutate(
-        # in the chain, the Listing sttus is always YES
-        Action = if_else(Listing_status ==  "Yes" & Action == "In", "", "delist")
-      )
-  } else {
-    newDt <- temp %>% 
-      mutate(
-        Action   = case_when(
-          # Do nothing if 
-          Listing_status == "No" & Action ==  "Out" ~ "",
-          Listing_status == "Yes" & Action ==  "In" ~ "",
-          # Change accordingly
-          Listing_status == "Yes" & Action == "Out" ~ "delist",
-          Listing_status == "No" & Action == "In" ~ "list",
-          TRUE ~ "missed it" #  hopefully i haven;t missed something :)
-        )
-      )
-  }
-  
-  newDt
-}
-
 
 
 # Timeout -----------------------------------------------------------------
@@ -1148,7 +1078,7 @@ server <- function(input, output, session) {
   
   output$sales_beforeVB         <- renderValueBox({
     
-    valueBox2(
+    valueBox_thin(
       euro(sales_before())
       , subtitle = "Sales before"
       #, icon = icon("money-bill")
@@ -1162,7 +1092,7 @@ server <- function(input, output, session) {
     pct_diff <- scales::label_percent(accuracy = 0.1)(sales_after()/sales_before()-1)
     value =  paste0(euro(sales_after()),  " (", pct_diff, ")")
     
-    valueBox2(
+    valueBox_thin(
       value # euro(sales_after())
       , subtitle = "Sales after"
       #, icon = icon("money-bill")
@@ -1173,7 +1103,7 @@ server <- function(input, output, session) {
   
   output$qty_beforeVB           <- renderValueBox({
     
-    valueBox2(
+    valueBox_thin(
       scales::comma(qty_before())
       , subtitle = "Quantity before"
       #, icon = icon("diamond")
@@ -1187,7 +1117,7 @@ server <- function(input, output, session) {
     pct_diff <- scales::label_percent(accuracy = 0.1)(qty_after()/qty_before()-1)
     value =  paste0(scales::comma_format()(qty_after()),  " (", pct_diff, ")")
     
-    valueBox2(
+    valueBox_thin(
       value #scales::comma(qty_after())
       , subtitle = "Quantity after"
       #, icon = icon("diamond")
@@ -1198,7 +1128,7 @@ server <- function(input, output, session) {
   
   output$products_beforeVB      <- renderValueBox({
     
-    valueBox2(
+    valueBox_thin(
       assort_size_before()
       , subtitle = "# Products before"
       , icon = icon("tally")
@@ -1212,7 +1142,7 @@ server <- function(input, output, session) {
     pct_diff <- scales::label_percent(accuracy = 0.1)(assort_size_after()/assort_size_before()-1)
     value =  paste0(assort_size_after(),  " (", pct_diff, ")")
     
-    valueBox2(
+    valueBox_thin(
       value # assort_size_after()
       , subtitle = "# Products after"
       , icon = icon("tally")
@@ -1223,7 +1153,7 @@ server <- function(input, output, session) {
   
   output$prodStores_beforeVB    <- renderValueBox({
     
-    valueBox2(
+    valueBox_thin(
       prodStores_before()
       , subtitle = "#Products multiplied by #stores before"
       , icon = icon("tally")
@@ -1237,7 +1167,7 @@ server <- function(input, output, session) {
     pct_diff <- scales::label_percent(accuracy = 0.1)(prodStores_after()/prodStores_before()-1)
     value =  paste0(prodStores_after(),  " (", pct_diff, ")")
     
-    valueBox2(
+    valueBox_thin(
       value # prodStores_after()
       , subtitle = "#Products multiplied by #stores after"
       , icon = icon("tally")
