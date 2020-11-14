@@ -314,12 +314,16 @@ body <- dashboardBody(
             )
     ),
     tabItem("dictionary",
-            fluidRow(
-              column(8,
-                     h4("The data dictionary"),
-                     DTOutput("dictionary")
-                     , offset = 1
-              )
+            column(8,
+                   box(width = NULL,
+                       h4("Description of the column names"),
+                       DTOutput("dictionary"),
+                       downloadButton("down_dictionary", "Download")
+                       
+                       
+                   )
+                   
+                   , offset = 1
             )
             
     )
@@ -611,7 +615,7 @@ server <- function(input, output, session) {
       
       cols <- names(analysis_table())
     }
-
+    
     cols
     
   })
@@ -772,7 +776,7 @@ server <- function(input, output, session) {
     req(adjusted_quantities())
     
     q = s
-      adjusted_quantities()%>%
+    adjusted_quantities()%>%
       summarise(quantity_new = sum(quantity_new)) %>% 
       pull(quantity_new)
     
@@ -882,7 +886,7 @@ server <- function(input, output, session) {
       datatable(
         filter = "top",
         rownames = FALSE
-        ) %>% 
+      ) %>% 
       formatPercentage(
         columns = c("SubRatio")
         , digits = 2
@@ -892,14 +896,16 @@ server <- function(input, output, session) {
   output$dictionary          <- renderDT({
     
     datatable(
-      dictionary,
+      dictionary %>% 
+        select(col_name, full_description)
+        ,
       options = list(
         scrollX = TRUE, scrollY = "700px",
         pageLength  = 50,
         paging = FALSE
       ),rownames = FALSE,
       
-      colnames  = c("Name" = "col_id",
+      colnames  = c(#"Name" = "col_id",
                     "Short name"  = "col_name",
                     "Full description" = "full_description")
       
@@ -1236,8 +1242,18 @@ server <- function(input, output, session) {
             )
           )
       }
+      
+      
+      #  dictionary
+      dictionary <-
+        dictionary %>%
+        select("Short name" =  col_name,
+               "Full description" = full_description)
+
+      
       #write_excel_csv(newDt, file)
       save_as_excel(data = newDt, 
+                    dictionary  = dictionary,
                     filename  = file, 
                     vars_pct = vars_percent, 
                     vars_rnd2 = vars_round_2,
@@ -1255,6 +1271,15 @@ server <- function(input, output, session) {
     }
   )
   
+  output$down_dictionary <- downloadHandler(
+    filename = function(){
+      "Data-Dictionary.csv"
+    },
+    content = function(file){
+      write_excel_csv(dictionary %>% 
+                        select("Short name" =col_name, "Full description" =  full_description), file)
+    }
+  )
   
   # Filter the files -------------------------------------------------------
   

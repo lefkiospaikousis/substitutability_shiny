@@ -9,7 +9,7 @@
 #' @export
 #'
 #' @examples
-save_as_excel <- function(data, filename, vars_pct, vars_rnd2, vars_rnd3){
+save_as_excel <- function(data, dictionary, filename, vars_pct, vars_rnd2, vars_rnd3){
   
   
   wb <- openxlsx::createWorkbook(
@@ -19,6 +19,7 @@ save_as_excel <- function(data, filename, vars_pct, vars_rnd2, vars_rnd3){
   )
   
   openxlsx::addWorksheet(wb, sheetName = "data")
+  openxlsx::addWorksheet(wb, sheetName = "dictionary")
   
   style_pct <- openxlsx::createStyle(numFmt = "PERCENTAGE")
   style_round_2 <- openxlsx::createStyle(numFmt = "0.00")
@@ -28,6 +29,7 @@ save_as_excel <- function(data, filename, vars_pct, vars_rnd2, vars_rnd3){
   dt_rows <- nrow(data)
   
   openxlsx::writeData(wb, "data",data)
+  openxlsx::writeData(wb, "dictionary",dictionary)
   
   # need the indices of the columns to format
   col_ind_pct    <-match(vars_pct, names(data))
