@@ -22,11 +22,9 @@ library(tidyverse)
 options(dplyr.summarise.inform = FALSE)
 # Read functions -----------------------------------------------------------
 
-# NOTE:! In shiny 1.5.0 all code in ~R foldre are automatically sourced
+# NOTE:! In shiny 1.5.0 all code in ~R folder is automatically sourced
 # Don;t know what is happening in IKI server though..
 # TODO Check iki server shiny version
-#source("R/functions.R")
-
 
 # Read files --------------------------------------------------------------
 
@@ -34,16 +32,13 @@ options(dplyr.summarise.inform = FALSE)
 
 categs_dim <- read_csv("Data/categs_dim.csv") %>% 
   mutate_all(as.character)
-  
+
 stores_dim <- read_csv("Data/stores_dim.csv") %>% 
   mutate_all(as.character)
 
-# READ column specifications
-#source("R/column_specifications.R", local = TRUE)
-
-subRatio_temp      <- readr::read_csv("newData/SubRatio.csv", col_types = col_specs_subRatio)
-product_facts_temp <- readr::read_csv("newData/product_facts.csv", col_types = col_specs_facts)
-segments_temp      <- readr::read_csv("newData/segments.csv", col_types = col_specs_segments) 
+subRatio_temp      <- readr::read_csv("Data/SubRatio.csv", col_types = col_specs_subRatio)
+product_facts_temp <- readr::read_csv("Data/product_facts.csv", col_types = col_specs_facts)
+segments_temp      <- readr::read_csv("Data/segments.csv", col_types = col_specs_segments) 
 
 
 # fix the damn dates
@@ -57,10 +52,11 @@ segments_temp      <- readr::read_csv("newData/segments.csv", col_types = col_sp
 # Data dictionary
 dictionary <- openxlsx::read.xlsx("Data/data_dictionary.xlsx") %>% as_tibble()
 
-
-# not used yet
-#source("R/column_names.R")
-
+#  vector of names in the form: NewVar (Full name) = OldVar (varible)
+dict_col_names <- 
+  dictionary %>% 
+  select(col_name, col_id) %>% 
+  deframe()
 
 # Refactoring the ValueBoxes
 VBs_names <- c("sales", "qty", "products", "prodStores")
@@ -107,8 +103,14 @@ chain_facts_temp <-
   left_join(
     filter(product_facts_temp, Store_col == "Chain")
     , segments_temp
-    , by = c("Productid", "Category", "Categ_col")
-    ) 
+    , by = c("Productid", "Category", "Categ_col"),
+    # common names need to be identified.
+    # don't like that there are common names
+    # Segemnts should be all about segments. In product factss we also have the chain level facts.
+    suffix = c("_plano", "_chain")
+  ) 
+
+
 
 min_salesDate <- min(product_facts_temp$first_date, na.rm = TRUE)
 max_salesDate <- max(product_facts_temp$last_date, na.rm = TRUE)
@@ -129,15 +131,22 @@ categories_named <-
 
 vars_percent <- c("store_share", "store_share_new", "chain_share", "pct_within",
                   "RFM_555", "penetration","pct_promo_sales"
-                  )
+)
 
 vars_round_0 <- c("qty_loss", "qty_gain", "quantity_new", 
                   "exp_demand", "store_quantity", "chain_quantity"
-                )
+)
 
 vars_round_2 <- c("Wt1","price_wtd" ,"price_uom")
 
+vars_round_3 <- c("Qty_mnth_StrCent")
+
+vars_curr_rnd3 <- c("Sales_mnth_StrCent")
+
+
 vars_currency <- c("sales")
+
+vars_noWrap <- c("Category", "ProductName", "PrimarySub_name", "SecondarySub_name")
 
 # These columns are updated on users' click
 # the price_wtd needs to be here. If not the code breaks. can't find 
@@ -195,43 +204,43 @@ sidebar <- dashboardSidebar(
   
   width = 200,
   sidebarMenu(id =  "side",
-    
-    shinyWidgets::pickerInput("cat_level", label = "Category hierarchy",
-                choices  = c("ALL", unique(cat_level$Categ_col)),
-                #selected = c(unique(cat_level$Categ_col)),
-                selected = "ALL",
-                #multiple = TRUE
-                )
-    
-    , shinyWidgets::pickerInput("category", label = "Category",
-                              #choices = unique(cat_level$Category)
-                              choices = NULL, # categories_named,
-                              options = list(`actions-box` = TRUE,
-                                             `live-Search`  = TRUE,
-                                             liveSearchStyle = "contains"
-                                             )
-                              )
-    
-    , selectInput("store_level", label  = "Group Level",
-                  choices = NULL #unique(store_levels$Store_col),
-                  )
-
-    , shinyWidgets::pickerInput("store_id",
-                                label = "Select a group (PLN)",
-                                choices =  NULL,
-                                options = list(`actions-box` = TRUE,
-                                               `live-Search`  = TRUE,
-                                               liveSearchStyle = "contains"
-                                )
-    )
-    
-    , menuItem("In & Out", tabName = "inout", icon = icon("exchange"))
-    , menuItem("Sub Ratios", tabName = "subratios", icon = icon("percent"))
-    , menuItem("Analytics", tabName = "analytics", icon = icon("chart-line"))
-    , menuItem("Data Dictionay", tabName = "dictionary", icon = icon("book"))
-    , br()
-    , uiOutput("vars_show")
-
+              
+              shinyWidgets::pickerInput("cat_level", label = "Category hierarchy",
+                                        choices  = c("ALL", unique(cat_level$Categ_col)),
+                                        #selected = c(unique(cat_level$Categ_col)),
+                                        selected = "ALL",
+                                        #multiple = TRUE
+              )
+              
+              , shinyWidgets::pickerInput("category", label = "Category",
+                                          #choices = unique(cat_level$Category)
+                                          choices = NULL, # categories_named,
+                                          options = list(`actions-box` = TRUE,
+                                                         `live-Search`  = TRUE,
+                                                         liveSearchStyle = "contains"
+                                          )
+              )
+              
+              , selectInput("store_level", label  = "Group Level",
+                            choices = NULL #unique(store_levels$Store_col),
+              )
+              
+              , shinyWidgets::pickerInput("store_id",
+                                          label = "Select a group (PLN)",
+                                          choices =  NULL,
+                                          options = list(`actions-box` = TRUE,
+                                                         `live-Search`  = TRUE,
+                                                         liveSearchStyle = "contains"
+                                          )
+              )
+              
+              , menuItem("In & Out", tabName = "inout", icon = icon("exchange"))
+              , menuItem("Sub Ratios", tabName = "subratios", icon = icon("percent"))
+              , menuItem("Analytics", tabName = "analytics", icon = icon("chart-line"))
+              , menuItem("Data Dictionay", tabName = "dictionary", icon = icon("book"))
+              , br()
+              , uiOutput("vars_show")
+              
   )
   
 )
@@ -241,12 +250,6 @@ body <- dashboardBody(
   tags$script(inactivity),  
   shinyjs::useShinyjs(),
   shinyjs::inlineCSS(list('tr' = 'cursor: pointer;')),
-  
-  #height of the value boxes
-  tags$head(tags$style(HTML(".small-box {height: 50%}"))),
-  # changing the size does not work. I used a wrapper function for the ValueBox
-  #tags$p(tags$style(HTML(".small-box  {font-size: 10px;}"))),
-  
   
   tabItems(
     
@@ -260,7 +263,7 @@ body <- dashboardBody(
                      # , valueBoxOutput("qty_beforeVB", width = 3)
                      # , valueBoxOutput("products_beforeVB", width = 3)
                      # , valueBoxOutput("prodStores_beforeVB", width = 3)
-                     )
+              )
               
             ),
             
@@ -273,7 +276,7 @@ body <- dashboardBody(
                      # , valueBoxOutput("products_afterVB")
                      # , valueBoxOutput("prodStores_afterVB")
                      # #, infoBoxOutput("sales_diff")
-                     )
+              )
             ),
             # fluidRow(
             #   column(10, textOutput("data_period"))
@@ -281,44 +284,34 @@ body <- dashboardBody(
             # ),
             fluidRow(
               column(10
-                      #, h4("Table of quantitites")
-                      
-                      #, textOutput("sortable_results")
-                      , box(
-                        textOutput("data_period"),
-                        dataTableOutput("analysis_table")
-                        , width = NULL
-                      )
-
+                     , box(
+                       textOutput("data_period"),
+                       dataTableOutput("analysis_table")
+                       , width = NULL
+                     )
+                     
               ),
               column(2
                      , htmlOutput("sortable_UI")
                      
-                     )
+              )
               
             )
             
-            ),
+    ),
     tabItem("subratios"
             , h4("Substitutability ratios ")
             , p("When the Target product is removed, X% of the demand will be substituted by the Cross product")
             , downloadButton("down_subratios", "Download")
             , DTOutput("subratios")
             
-            ),
+    ),
     tabItem("analytics"
             
             ,box(title = "Assortment by Price Segment",
                  tableOutput("price_seg")
                  , width = 5
             )
-            # ,box(
-            #   title = "test",
-            #   dataTableOutput("assortment")
-            #   , width = NULL
-            #   #,style = "height:500px;scrollY = `200px`;overflow-x: scroll;"
-            # )
-            
     ),
     tabItem("dictionary",
             fluidRow(
@@ -326,7 +319,7 @@ body <- dashboardBody(
                      h4("The data dictionary"),
                      DTOutput("dictionary")
                      , offset = 1
-                     )
+              )
             )
             
     )
@@ -355,7 +348,7 @@ server <- function(input, output, session) {
     showModal(modalDialog(
       title = "Timeout",
       paste0("Session timeout due to ", input$timeOut, " inactivity -", Sys.time(),
-            "\nRefresh your browser to reload the application"),
+             "\nRefresh your browser to reload the application"),
       footer = NULL
     ))
     session$close()
@@ -395,8 +388,8 @@ server <- function(input, output, session) {
       select(Productid, cat_rank)
   })
   
-# Reactive Processes ------------------------------------------------------
-
+  # Reactive Processes ------------------------------------------------------
+  
   
   store_assortment    <- reactive(store_product_facts()$Productid)
   
@@ -415,9 +408,9 @@ server <- function(input, output, session) {
   })
   
   chain_quantity      <- reactive({
-
+    
     req(input$category)
-
+    
     chain_facts_temp %>%
       filter(Category == input$category) %>% 
       group_by(Productid) %>%
@@ -468,11 +461,11 @@ server <- function(input, output, session) {
     acting_sub <- acting_sub()
     
     # initial pct_within
-      pct_within        <- 
-        subRatio() %>% 
-        mutate(cross_status = if_else(Cross %in% store_assortment(), "In", "Out")) %>% 
-        group_by(Target) %>% 
-        summarise(pct_within = sum(SubRatio))
+    pct_within        <- 
+      subRatio() %>% 
+      mutate(cross_status = if_else(Cross %in% store_assortment(), "In", "Out")) %>% 
+      group_by(Target) %>% 
+      summarise(pct_within = sum(SubRatio))
     
     initial_table     <- 
       full_products() %>%
@@ -485,7 +478,7 @@ server <- function(input, output, session) {
         select(store_product_facts(),
                Productid,
                #price_seg,
-              # price_wtd,
+               # price_wtd,
                #price_uom,
                penetration,
                first_date,
@@ -508,8 +501,8 @@ server <- function(input, output, session) {
                price_uom,
                ProductName,
                Wt1,
-               #Facings,
-               RFM_555,
+               Facings_chain,
+               RFM_555, # THIS WILL CHANGE.Will be RFM_555_chain.like the Facings
                STATUS,
                Centimeters,
                Active_months
@@ -550,6 +543,7 @@ server <- function(input, output, session) {
                                   sum(store_quantity) / (1 - sum(chain_share[Listing_status == "No"]))*chain_share,
                                   store_quantity
       )) %>%
+      
       # add the columns that will be updted
       mutate(
         qty_loss = 0,
@@ -564,11 +558,21 @@ server <- function(input, output, session) {
         , by = "Category"
       ) %>% 
       mutate(Category = paste0(Category, "-", Categ_Name)) %>% 
+      #  New Columns.Sometimes Centimeters is 0. Division by zero
+      mutate(
+        "Sales_mnth_StrCent"  = sales/dist_stores/Active_months/Centimeters,
+        "Qty_mnth_StrCent"    = store_quantity/dist_stores/Active_months/Centimeters
+      ) %>% 
+      mutate(
+        across(
+          c(Sales_mnth_StrCent, Qty_mnth_StrCent), ~ if_else(is.infinite(.), NA_real_, .)
+        )
+      ) %>% 
       select(-Categ_Name) %>% 
       select(Category, Group, Productid, everything() )
     
     #if(is.null(input$pop_reorder)){
-      initial_table
+    initial_table
     #} else {
     #  initial_table %>% 
     #    relocate(column_order())
@@ -594,10 +598,10 @@ server <- function(input, output, session) {
   
   # Get the order of columns
   column_order        <- reactive({
+    
     req(analysis_table())
-    #print("in column order")
+    
     input$pop_reorder
-    #print(input$pop_reorder)
     
     if(!is.null(input$pop_reorder)){
       hidden_cols <- setdiff(names(analysis_table()), input$pop_reorder)
@@ -607,9 +611,7 @@ server <- function(input, output, session) {
       
       cols <- names(analysis_table())
     }
-    #print(cols)
-    #print(names(analysis_table()))
-    #names(analysis_table())
+
     cols
     
   })
@@ -628,17 +630,13 @@ server <- function(input, output, session) {
     
     req(input$arrange_cols)
     
-    #print("in sortable")
-    #print(isolate(input$pop_reorder))
-    
-    
     sortable::rank_list(
       text = "Change the column ordering",
       labels =  c(vars_stay, input$vars_show),  #names(analysis_table()),
       input_id = "pop_reorder"
     )
     
-    })
+  })
   
   #output$sortable_results <- renderPrint(input$pop_reorder)
   
@@ -648,7 +646,7 @@ server <- function(input, output, session) {
     input$Category
     input$store_id
     
-    temp              <-   
+    temp <-   
       subRatio() %>%
       # mutate(
       #   Target = factor(Target, levels = chain_products),
@@ -695,12 +693,12 @@ server <- function(input, output, session) {
       )
     
     # allocation of sales within
-    pct_within        <- 
+    pct_within <- 
       temp %>% 
       group_by(Target) %>% 
       summarise(pct_within = sum(SubRatio[cross_status == "In"]))
     
-    adjusted          <- 
+    adjusted <- 
       temp %>% 
       # AGGREGATE NOW
       group_by(Cross) %>%
@@ -747,7 +745,7 @@ server <- function(input, output, session) {
         store_share_new = quantity_new / sum(quantity_new)
         ,sales = quantity_new * price_wtd
       )
-
+    
     adjusted
     
   })
@@ -759,13 +757,13 @@ server <- function(input, output, session) {
         #exp_demand, 
         qty_loss, qty_gain
         #, quantity_new, sales
-        ),sum) %>% 
+      ),sum) %>% 
       rename("Qty Lost" = qty_loss,
              "Qty Gained" = qty_gain)
     
   })
   
-# Outputs -----------------------------------------------------------------
+  # Outputs -----------------------------------------------------------------
   
   output$products_in         <- renderPrint(selected_rows())
   
@@ -773,7 +771,7 @@ server <- function(input, output, session) {
     
     req(adjusted_quantities())
     
-    q = 
+    q = s
       adjusted_quantities()%>%
       summarise(quantity_new = sum(quantity_new)) %>% 
       pull(quantity_new)
@@ -789,22 +787,24 @@ server <- function(input, output, session) {
     assortment() %>% 
       DT::datatable(options = list(paging = FALSE, scrollX = TRUE, scrollY = "200px")
                     
-                    )})
+      )})
   
   output$analysis_table      <- renderDT({
     
     req(analysis_table())
-
+    
+    col_names <- get_dictionary_names(dict_col_names, names(analysis_table()) )
+    new_names <- names(col_names)
+    
     analysis_table() %>% 
       DT::datatable(
-        #caption = "The analysis table"
         style = "bootstrap"
-        #, colnames = column_names
+        , colnames = col_names
         #, extensions = "ColReorder" #  messes up with formatting of columns
         , rownames = FALSE
         ,options = list(
-          # dom = "Bfrtip",
-          paging = FALSE, #pageLength= 300,
+          paging = FALSE, 
+          # pageLength= 300,
           # colReorder = list(realtime = FALSE), # TRUE,#messes up wwith formating of columns
           # columnDefs = list(list(
           #   targets = 2,
@@ -818,37 +818,52 @@ server <- function(input, output, session) {
           scrollX = TRUE, scrollY = "700px"
         )
         , filter = "top"
-        
         # Important to isolate. We don;t want a dependency on the row index.
         # only on the analysis_table(). The row index changes when the store_id chhanges so we are fine
         , selection = list(selected = isolate(initial_row_index()))
         
-      ) %>%
+      ) %>% 
       formatPercentage(
-        columns = vars_percent
-        , digits = 2
-        , dec.mark = ","
-        , mark = " "
-      ) %>%
-      formatRound(
-        columns=  vars_round_2
+        columns = new_names[match(vars_percent, col_names)]
         , digits = 2
         , dec.mark = ","
         , mark = " "
       ) %>% 
       formatRound(
-        columns=  vars_round_0
+        columns=  new_names[match(vars_round_2, col_names)]
+        , digits = 2
+        , dec.mark = ","
+        , mark = " "
+      ) %>%
+      formatRound(
+        columns=  new_names[match(vars_round_3, col_names)]
+        , digits = 3
+        , dec.mark = ","
+        , mark = " "
+      ) %>%
+      formatCurrency(
+        columns=  new_names[match(vars_curr_rnd3, col_names)]
+        , currency = "\u20ac"
+        , digits = 3
+        , dec.mark = ","
+        , mark = " "
+      ) %>%
+      formatRound(
+        columns=  new_names[match(vars_round_0,col_names)]
         , digits = 0
         , dec.mark = ","
         , mark = " "
-      ) %>% 
+      ) %>%
       formatCurrency(
-        columns = vars_currency
+        columns = new_names[match(vars_currency, col_names)]
         , currency = "\u20ac"
         , dec.mark = ","
-        , mark = "."
+        , mark = " "
+      ) %>%
+      formatStyle(
+        columns = new_names
+        ,"white-space"="nowrap"
       )
-    
   })
   
   output$n_assortment        <- renderText({
@@ -864,8 +879,10 @@ server <- function(input, output, session) {
     subRatio() %>% 
       mutate_at(vars(Target, Cross), ~ as.character(.)) %>% 
       mutate(SubRatio = round(SubRatio, 3)) %>% 
-      datatable( filter = "top",
-                 rownames = FALSE) %>% 
+      datatable(
+        filter = "top",
+        rownames = FALSE
+        ) %>% 
       formatPercentage(
         columns = c("SubRatio")
         , digits = 2
@@ -881,11 +898,11 @@ server <- function(input, output, session) {
         pageLength  = 50,
         paging = FALSE
       ),rownames = FALSE,
-
-        colnames  = c("Name" = "col_id",
-                      "Short name"  = "col_name",
-                      "Full description" = "full_description")
-        
+      
+      colnames  = c("Name" = "col_id",
+                    "Short name"  = "col_name",
+                    "Full description" = "full_description")
+      
     )
   })
   
@@ -896,35 +913,35 @@ server <- function(input, output, session) {
   output$vars_show           <- renderUI({
     
     if(input$side == "inout"){
-    list(
-      #h3("Select columns"),
-      hr(style ="colour:white" ),
-      
-      shinyWidgets::pickerInput(
-        "vars_show",
-        "",
-        choices = setdiff(names(analysis_table()),  vars_stay),
-        selected = setdiff(names(analysis_table()),  vars_stay),
-        multiple = TRUE,
-        options = list(`actions-box` = TRUE,
-                       `live-Search`  = TRUE,
-                       `selected-text-format`= "count",
-                       `count-selected-text` = "{0} columns selected",
-                       liveSearchStyle = "contains",
-                       title = "Click & select",
-                       VirtualScroll  = TRUE
-        )
-      ),
-      actionButton("restore", "Restore assortment", icon = icon("undo"), width = '170px'),
-      #  Download
-      downloadButton("down_adjusted", "Download", class = "butt"),
-      tags$head(tags$style(".butt{margin: 10px 10px 10px 15px;} .butt{padding: 6px 80px 6px 12px")),
-      tags$head(tags$style("#down_adjustef{colour: #337ab7;}")),
-      hr(style ="colour:white" )
-      
-      #, actionButton("hide_cols", "Apply col selection", icon = icon("check-circle"), width = "170px")
-      #, checkboxInput("arrange_cols", "Rearrange columns?")
-    )
+      list(
+        #h3("Select columns"),
+        hr(style ="colour:white" ),
+        
+        shinyWidgets::pickerInput(
+          "vars_show",
+          label = NULL,
+          choices = setdiff(names(analysis_table()),  vars_stay),
+          selected = setdiff(names(analysis_table()),  vars_stay),
+          multiple = TRUE,
+          options = list(`actions-box` = TRUE,
+                         `live-Search`  = TRUE,
+                         `selected-text-format`= "count",
+                         `count-selected-text` = "{0} columns selected",
+                         liveSearchStyle = "contains",
+                         title = "Click & select",
+                         VirtualScroll  = TRUE
+          )
+        ),
+        actionButton("restore", "Restore assortment", icon = icon("undo"), width = '170px'),
+        #  Download
+        downloadButton("down_adjusted", "Download", class = "butt"),
+        tags$head(tags$style(".butt{margin: 10px 10px 10px 15px;} .butt{padding: 6px 57px 6px 33px")),
+        tags$head(tags$style("#down_adjustef{colour: #337ab7;}")),
+        hr(style ="colour:white" )
+        
+        #, actionButton("hide_cols", "Apply col selection", icon = icon("check-circle"), width = "170px")
+        #, checkboxInput("arrange_cols", "Rearrange columns?")
+      )
     } else NULL
   })
   
@@ -933,10 +950,10 @@ server <- function(input, output, session) {
     paste0("Data Period: ", format(min_salesDate,"%d/%m/%Y"), " - ", format(max_salesDate,"%d/%m/%Y"))
     
     
-    })
-# Observers ---------------------------------------------------------------
-
-
+  })
+  # Observers ---------------------------------------------------------------
+  
+  
   analysis_table_proxy       <- DT::dataTableProxy("analysis_table")
   
   
@@ -948,8 +965,8 @@ server <- function(input, output, session) {
       title = "Restore selections to original assortment?",
       text = "This will cancel all your list/delist selections, and restore the selections to the store original assortment"
     )
-
-
+    
+    
   })
   
   observeEvent(input$confirm_restore, {
@@ -964,7 +981,7 @@ server <- function(input, output, session) {
   # Update the Table
   observeEvent(input$vars_show, {
     
-      cols <- match(c(vars_stay, input$vars_show), names(analysis_table()))-1L
+    cols <- match(c(vars_stay, input$vars_show), names(analysis_table()))-1L
     showCols(analysis_table_proxy, show = cols, reset = TRUE )
   }, ignoreNULL = FALSE #need in case the UnselectALL is selected
   )
@@ -989,7 +1006,7 @@ server <- function(input, output, session) {
     if(rvalues$level == "Chain"){
       newDt <- newDt %>%
         mutate(
-          # in the chain, the Listing sttus is always YES
+          # in the chain, the Listing status is always YES
           Action = if_else(Listing_status ==  "Yes" & Action == "In", "", "delist")
         )
     } else {
@@ -1020,14 +1037,14 @@ server <- function(input, output, session) {
         "$('#analysis_table').find('.dataTable').DataTable().row(%s).scrollTo();",
         max(0, input$analysis_table_rows_selected - 1)
       )
-     
+      
     )
     
   }
   , label = "obs_analysisTable")
   
   
-# Dash BoxValues ----------------------------------------------------------
+  # Dash BoxValues ----------------------------------------------------------
   
   
   sales_before        <- reactive({
@@ -1056,12 +1073,12 @@ server <- function(input, output, session) {
   })
   assort_size_before  <- reactive({
     length(store_assortment())
-    })
+  })
   assort_size_after   <- reactive({
     assortment() %>% 
       filter(assort_status == "In") %>% 
       nrow()
-    })
+  })
   prodStores_before   <- reactive({
     assortment() %>% 
       summarise(sum(dist_stores, na.rm = TRUE)) %>% pull()
@@ -1093,7 +1110,7 @@ server <- function(input, output, session) {
     value =  paste0(euro(sales_after()),  " (", pct_diff, ")")
     
     valueBox_thin(
-      value # euro(sales_after())
+      value 
       , subtitle = "Sales after"
       #, icon = icon("money-bill")
       , width = 2
@@ -1113,12 +1130,12 @@ server <- function(input, output, session) {
   })
   
   output$qty_afterVB            <- renderValueBox({
-
+    
     pct_diff <- scales::label_percent(accuracy = 0.1)(qty_after()/qty_before()-1)
     value =  paste0(scales::comma_format()(qty_after()),  " (", pct_diff, ")")
     
     valueBox_thin(
-      value #scales::comma(qty_after())
+      value 
       , subtitle = "Quantity after"
       #, icon = icon("diamond")
       , width = 2
@@ -1143,7 +1160,7 @@ server <- function(input, output, session) {
     value =  paste0(assort_size_after(),  " (", pct_diff, ")")
     
     valueBox_thin(
-      value # assort_size_after()
+      value 
       , subtitle = "# Products after"
       , icon = icon("tally")
       , width = 2
@@ -1161,14 +1178,14 @@ server <- function(input, output, session) {
       , color = col_box_before
     )
   })
-
+  
   output$prodStores_afterVB     <- renderValueBox({
-
+    
     pct_diff <- scales::label_percent(accuracy = 0.1)(prodStores_after()/prodStores_before()-1)
     value =  paste0(prodStores_after(),  " (", pct_diff, ")")
     
     valueBox_thin(
-      value # prodStores_after()
+      value
       , subtitle = "#Products multiplied by #stores after"
       , icon = icon("tally")
       , width = 2
@@ -1176,8 +1193,8 @@ server <- function(input, output, session) {
     )
   })
   
-# Downloads ---------------------------------------------------------------
-
+  # Downloads ---------------------------------------------------------------
+  
   output$down_adjusted <- downloadHandler(
     filename = function(){
       paste("In_Outs","-Category_", input$category,"-Store_", input$store_id, ".xlsx", sep="")
@@ -1220,7 +1237,12 @@ server <- function(input, output, session) {
           )
       }
       #write_excel_csv(newDt, file)
-      save_as_excel(data = newDt, filename  = file, vars_pct = vars_percent, vars_rnd2 = vars_round_2)
+      save_as_excel(data = newDt, 
+                    filename  = file, 
+                    vars_pct = vars_percent, 
+                    vars_rnd2 = vars_round_2,
+                    vars_rnd3 = c(vars_round_3, vars_curr_rnd3)
+      )
     }
   )
   
@@ -1233,8 +1255,8 @@ server <- function(input, output, session) {
     }
   )
   
-
-# Filter the files -------------------------------------------------------
+  
+  # Filter the files -------------------------------------------------------
   
   # To get the filtering to work ok 
   # Break down the process -------------#
@@ -1246,11 +1268,11 @@ server <- function(input, output, session) {
     } else {
       filter(product_facts_temp, Categ_col == input$cat_level)  
     }
-
+    
   })
   
   observeEvent(facts_cat_level(), {
-
+    
     choices <- categories_named[categories_named %in% unique(facts_cat_level()$Category)]
     updatePickerInput(session, "category", choices = choices)
     
@@ -1263,7 +1285,7 @@ server <- function(input, output, session) {
     product_facts_temp %>% 
       filter(
         Category == input$category,
-       # Categ_col %in% input$cat_level
+        # Categ_col %in% input$cat_level
         #Store_col == input$store_level
       )  
   })
@@ -1291,8 +1313,8 @@ server <- function(input, output, session) {
     
     storecodes <- unique(facts_st_lvl()$storecode)
     
-      choices <- 
-        stores_dim %>% 
+    choices <- 
+      stores_dim %>% 
       filter(storecode %in% storecodes) %>% 
       select(StoreName, storecode) %>% 
       deframe()
@@ -1302,7 +1324,7 @@ server <- function(input, output, session) {
   
   
   store_product_facts <- reactive({
-
+    
     req(facts_st_lvl())
     req(input$store_id)
     
@@ -1340,7 +1362,7 @@ server <- function(input, output, session) {
   full_products     <- reactive({
     req(chain_facts())
     distinct(chain_facts(), Productid)
-    })
+  })
   
   chain_products    <- reactive({pull(full_products())})
   
@@ -1350,21 +1372,10 @@ server <- function(input, output, session) {
       select(Productid, cat_rank)
     
   })
-
+  
   n_products        <- reactive(nrow(chain_facts()))
   
   product_sub_table <- reactive({
-    # subRatio() %>%
-    #   mutate(Cross = paste0(Cross, "-", CrossProdName)) %>% 
-    #   group_by(Target) %>%
-    #   # create the ranking
-    #   mutate(rank = rank(-SubRatio)) %>%
-    #   top_n(2, wt = SubRatio) %>%
-    #   mutate(rank = if_else(rank == 1, "Primary_Sub", "Secondary_Sub")) %>%
-    #   select(Target, Cross, rank) %>% 
-    #   #select(-SubRatio) %>%
-    #   spread(rank, Cross)
-    
     
     subRatio() %>%
       mutate(Cross = paste0(Cross, "-", CrossProdName)) %>% 
@@ -1372,13 +1383,13 @@ server <- function(input, output, session) {
       # create the ranking
       mutate(rank = rank(-SubRatio)) %>%
       top_n(2, wt = SubRatio) %>%
-      mutate(rank = if_else(rank == 1, "Primary_Sub", "Secondary_Sub")) %>%
+      mutate(rank = if_else(rank == 1, "primary", "secondary")) %>%
       select(Target, Cross, rank) %>% 
       spread(rank, Cross) %>% 
-      separate(Primary_Sub, c("PrimarySub_code","PrimarySub_name"),sep = "-") %>% 
-      separate(Secondary_Sub, c("SecondarySub_code","SecondarySub_name"),sep = "-")
+      separate(primary, c("PrimarySub_code","PrimarySub_name"),sep = "-") %>% 
+      separate(secondary, c("SecondarySub_code","SecondarySub_name"),sep = "-")
     
-      
+    
     
   })
   

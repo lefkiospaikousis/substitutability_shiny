@@ -46,3 +46,28 @@ valueBox_thin <- function(value, subtitle, icon = NULL, color = "aqua", width = 
   
   
 }
+
+
+#' Gets the column names from the Dictionary.
+#' if all names in `analysis_table` are found in the dictionary, ok
+#' If not, then the app fails gracefully :)
+#' 
+get_dictionary_names <- function(dict_names, var_names){
+  
+  #common_names <- intersect(dict_col_names,     names(analysis_table()))
+  #all(names(analysis_table()) %in% common_names)
+  #dict_col_names
+  #length(names(analysis_table()))
+  #col_names <- purrr::keep(.x = dict_col_names, .p = ~ .x %in% tbl_names) 
+  #length(col_names)
+  #match(vars_curr_rnd3, col_names)
+  
+  col_names <- purrr::keep(.x = dict_names, .p = ~ .x %in% var_names) 
+  
+  if(length(col_names) == length(var_names)){
+    return(col_names) 
+  } else {
+    validate("There is a problem in the variable names.\n.Check the  database column names or contact the app author and supply the error code #C4356")
+  }
+  
+}
