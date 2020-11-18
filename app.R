@@ -19,7 +19,9 @@ library(shinyjs)
 # causes problems in the IKI server. I call scales::fun()
 library(tidyverse)
 
-options(dplyr.summarise.inform = FALSE)
+options(dplyr.summarise.inform = FALSE,
+        shiny.reactlog=TRUE
+        )
 # Read functions -----------------------------------------------------------
 
 # NOTE:! In shiny 1.5.0 all code in ~R folder is automatically sourced
@@ -109,8 +111,6 @@ chain_facts_temp <-
     # Segemnts should be all about segments. In product factss we also have the chain level facts.
     suffix = c("_plano", "_chain")
   ) 
-
-
 
 min_salesDate <- min(product_facts_temp$first_date, na.rm = TRUE)
 max_salesDate <- max(product_facts_temp$last_date, na.rm = TRUE)
@@ -239,7 +239,7 @@ sidebar <- dashboardSidebar(
               , menuItem("Analytics", tabName = "analytics", icon = icon("chart-line"))
               , menuItem("Data Dictionay", tabName = "dictionary", icon = icon("book"))
               , br()
-              , uiOutput("vars_show")
+              , uiOutput("add_menu")
               
   )
   
@@ -459,7 +459,7 @@ server <- function(input, output, session) {
   analysis_table      <- eventReactive(store_product_facts(), {
     
     req(input$store_id)
-    
+   
     chain_facts <- chain_facts()
     product_sub_table <- product_sub_table()
     acting_sub <- acting_sub()
@@ -796,10 +796,10 @@ server <- function(input, output, session) {
   output$analysis_table      <- renderDT({
     
     req(analysis_table())
-    
+    print("rendering")
     col_names <- get_dictionary_names(dict_col_names, names(analysis_table()) )
     new_names <- names(col_names)
-    
+
     analysis_table() %>% 
       DT::datatable(
         style = "bootstrap"
@@ -819,7 +819,7 @@ server <- function(input, output, session) {
           #     "}")
           #   )
           # )
-          scrollX = TRUE, scrollY = "700px"
+          scrollX = TRUE, scrollY = "600px"
         )
         , filter = "top"
         # Important to isolate. We don;t want a dependency on the row index.
@@ -916,7 +916,7 @@ server <- function(input, output, session) {
   
   output$price_seg           <- renderTable(price_seg())
   
-  output$vars_show           <- renderUI({
+  output$add_menu           <- renderUI({
     
     if(input$side == "inout"){
       list(
@@ -995,7 +995,6 @@ server <- function(input, output, session) {
   
   observeEvent(selected_rows(),{
     
-    #print(column_order())
     newDt <-
       analysis_table() %>%
       # drop old columns
@@ -1037,14 +1036,15 @@ server <- function(input, output, session) {
     )
     
     # This is to scroll to the updated row -NOT Working
+    # Also produces some weird behaviour (table in table)
     # https://github.com/rstudio/DT/issues/519
-    shinyjs::runjs(
-      sprintf(
-        "$('#analysis_table').find('.dataTable').DataTable().row(%s).scrollTo();",
-        max(0, input$analysis_table_rows_selected - 1)
-      )
-      
-    )
+    # shinyjs::runjs(
+    #   sprintf(
+    #     "$('#analysis_table').find('.dataTable').DataTable().row(%s).scrollTo();",
+    #     max(0, input$analysis_table_rows_selected - 1)
+    #   )
+    #   
+    # )
     
   }
   , label = "obs_analysisTable")
