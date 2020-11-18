@@ -130,7 +130,7 @@ categories_named <-
 # Variable groups ---------------------------------------------------------
 
 vars_percent <- c("store_share", "store_share_new", "chain_share", "pct_within",
-                  "RFM_555", "penetration","pct_promo_sales"
+                  "RFM_555", "RFM_555_chain", "penetration","pct_promo_sales"
 )
 
 vars_round_0 <- c("qty_loss", "qty_gain", "quantity_new", 
@@ -490,7 +490,8 @@ server <- function(input, output, session) {
                pct_promo_sales,
                dist_stores,
                store_quantity = total_quantity,
-               Facings
+               Facings,
+               RFM_555
         )
         , by = "Productid"
       ) %>%
@@ -505,8 +506,8 @@ server <- function(input, output, session) {
                price_uom,
                ProductName,
                Wt1,
-               Facings_chain,
-               RFM_555, # THIS WILL CHANGE.Will be RFM_555_chain.like the Facings
+               Facings_chain = Facings,
+               RFM_555_chain = RFM_555, 
                STATUS,
                Centimeters,
                Active_months
@@ -796,7 +797,7 @@ server <- function(input, output, session) {
   output$analysis_table      <- renderDT({
     
     req(analysis_table())
-    print("rendering")
+    print("rendering analysis_table")
     col_names <- get_dictionary_names(dict_col_names, names(analysis_table()) )
     new_names <- names(col_names)
 
@@ -826,7 +827,8 @@ server <- function(input, output, session) {
         # only on the analysis_table(). The row index changes when the store_id chhanges so we are fine
         , selection = list(selected = isolate(initial_row_index()))
         
-      ) %>% 
+      ) %>%
+      
       formatPercentage(
         columns = new_names[match(vars_percent, col_names)]
         , digits = 2
@@ -864,10 +866,11 @@ server <- function(input, output, session) {
         , dec.mark = ","
         , mark = " "
       ) %>%
-      formatStyle(
-        columns = new_names
-        ,"white-space"="nowrap"
-      )
+      # formatStyle(
+      #   columns = new_names
+      #   ,"white-space"="nowrap"
+      # ) %>% 
+      {.}
   })
   
   output$n_assortment        <- renderText({
