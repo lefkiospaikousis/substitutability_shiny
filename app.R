@@ -60,6 +60,11 @@ dict_col_names <-
   select(col_name, col_id) %>% 
   deframe()
 
+dict_description <- 
+  dictionary %>% 
+  select(full_description, col_id) %>% 
+  deframe()
+
 # Refactoring the ValueBoxes
 VBs_names <- c("sales", "qty", "products", "prodStores")
 
@@ -143,7 +148,6 @@ vars_round_3 <- c("Qty_mnth_StrCent")
 
 vars_curr_rnd3 <- c("Sales_mnth_StrCent")
 
-
 vars_currency <- c("sales")
 
 vars_noWrap <- c("Category", "ProductName", "PrimarySub_name", "SecondarySub_name")
@@ -193,8 +197,6 @@ idleTimer();", timeoutSeconds*1000, timeoutSeconds, timeoutSeconds*1000)
 # Valuebox colours
 col_box_before <- "aqua"
 col_box_after  <- "orange"
-
-
 
 # UI ----------------------------------------------------------------------
 
@@ -250,6 +252,13 @@ body <- dashboardBody(
   tags$script(inactivity),  
   shinyjs::useShinyjs(),
   shinyjs::inlineCSS(list('tr' = 'cursor: pointer;')),
+  tags$head(
+    tags$style(
+      # controlthe stylingof the tooltip
+      ".tooltip-inner {min-width: 100px; max-width: 300px;}" 
+      #background-color: #00acd6;
+    )
+  ),
   
   tabItems(
     
@@ -798,13 +807,29 @@ server <- function(input, output, session) {
     
     req(analysis_table())
     print("rendering analysis_table")
-    col_names <- get_dictionary_names(dict_col_names, names(analysis_table()) )
-    new_names <- names(col_names)
-
+    
+    # sort everything according the col order of thhe analysis table
+    tbl_names <- names(analysis_table())
+    
+    col_names <- get_dictionary_names(dict_col_names, tbl_names)
+    col_names <- col_names[order(match(col_names, tbl_names))]
+    
+    description <- get_dictionary_description(dict_description, tbl_names)
+    description <- description[order(match(description,tbl_names))]
+    description <- names(description)
+    
+    descr_html <- glue::glue('"<p>{description}</p>"')
+    
+    col_names_html = glue::glue(
+      "<div data-container='body' title={descr_html} data-toggle='tooltip'>{names(col_names)}</div>"
+    )
+    
     analysis_table() %>% 
       DT::datatable(
         style = "bootstrap"
-        , colnames = col_names
+        , colnames = col_names_html
+        , callback = JS("$('#analysis_table').tooltip({selector:'[data-toggle=\"tooltip\"]', html: true,placement: 'bottom'})")
+        , escape = FALSE
         #, extensions = "ColReorder" #  messes up with formatting of columns
         , rownames = FALSE
         ,options = list(
@@ -828,48 +853,47 @@ server <- function(input, output, session) {
         , selection = list(selected = isolate(initial_row_index()))
         
       ) %>%
-      
       formatPercentage(
-        columns = new_names[match(vars_percent, col_names)]
-        , digits = 2
-        , dec.mark = ","
-        , mark = " "
-      ) %>% 
-      formatRound(
-        columns=  new_names[match(vars_round_2, col_names)]
+        columns = match(vars_percent, col_names)
         , digits = 2
         , dec.mark = ","
         , mark = " "
       ) %>%
       formatRound(
-        columns=  new_names[match(vars_round_3, col_names)]
+        columns=  match(vars_round_2, col_names)
+        , digits = 2
+        , dec.mark = ","
+        , mark = " "
+      ) %>%
+      formatRound(
+        columns=  match(vars_round_3, col_names)
         , digits = 3
         , dec.mark = ","
         , mark = " "
       ) %>%
       formatCurrency(
-        columns=  new_names[match(vars_curr_rnd3, col_names)]
+        columns=  match(vars_curr_rnd3, col_names)
         , currency = "\u20ac"
         , digits = 3
         , dec.mark = ","
         , mark = " "
       ) %>%
       formatRound(
-        columns=  new_names[match(vars_round_0,col_names)]
+        columns=  match(vars_round_0,col_names)
         , digits = 0
         , dec.mark = ","
         , mark = " "
       ) %>%
       formatCurrency(
-        columns = new_names[match(vars_currency, col_names)]
+        columns = match(vars_currency, col_names)
         , currency = "\u20ac"
         , dec.mark = ","
         , mark = " "
       ) %>%
-      # formatStyle(
-      #   columns = new_names
-      #   ,"white-space"="nowrap"
-      # ) %>% 
+      formatStyle(
+        columns = seq_along(col_names)
+        ,"white-space"="nowrap"
+      ) %>%
       {.}
   })
   
