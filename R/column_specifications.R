@@ -46,7 +46,7 @@ col_specs_facts <-
     Wt1             = col_double(),
     promo_sales     = col_double(),
     price_wtd       = col_double(),
-    price_seg       = col_factor(levels = c("1":"5")),
+    price_seg       = col_factor(levels = as.character(c(1:5))),
     pct_days        = col_double(),
     price_uom       = col_double(),
     pct_promo_sales = col_double(),
