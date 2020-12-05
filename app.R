@@ -15,8 +15,7 @@ library(DT)
 library(shinydashboard)
 library(shinyWidgets)
 library(shinyjs)
-# library(scales) 
-# causes problems in the IKI server. I call scales::fun()
+# library(scales) # causes problems in the IKI server. I call scales::fun()
 library(tidyverse)
 
 options(dplyr.summarise.inform = FALSE,
@@ -71,7 +70,7 @@ VBs_names <- c("sales", "qty", "products", "prodStores")
 before_VBs <- paste0(VBs_names, "_beforeVB")
 after_VBs  <- paste0(VBs_names, "_afterVB")
 
-width_VB  = round(12/length(before_VBs))
+width_VB  <- round(12/length(before_VBs))
 
 VBs_before <- 
   
@@ -146,14 +145,12 @@ vars_round_2 <- c("Wt1","price_wtd" ,"price_uom")
 
 vars_round_3 <- c("Qty_mnth_StrCent")
 
-vars_curr_rnd3 <- c("Sales_mnth_StrCent")
+vars_curr_rnd3 <- c("Sales_mnth_StrCent") # Currency and round to 3
 
-vars_currency <- c("sales")
-
-vars_noWrap <- c("Category", "ProductName", "PrimarySub_name", "SecondarySub_name")
+vars_currency <- c("sales") # Currency
 
 # These columns are updated on users' click
-# the price_wtd needs to be here. If not the code breaks. can't find 
+# the price_wtd needs to be here. If not the code breaks. can't undersstand why
 # price_wtd to subset in the updting the DT
 # TODO FIND out why!!
 vars_update <- c("qty_loss", "qty_gain", "Action", 
@@ -205,7 +202,7 @@ header <- dashboardHeader(title = "RZ Sub", titleWidth = 200)
 sidebar <- dashboardSidebar(
   
   width = 200,
-  sidebarMenu(id =  "side",
+  sidebarMenu(id =  "sideMenu",
               
               shinyWidgets::pickerInput("cat_level", label = "Category hierarchy",
                                         choices  = c("ALL", unique(cat_level$Categ_col)),
@@ -268,10 +265,6 @@ body <- dashboardBody(
               column(10,
                      
                      VBs_before
-                     #  valueBoxOutput("sales_beforeVB", width = 3)
-                     # , valueBoxOutput("qty_beforeVB", width = 3)
-                     # , valueBoxOutput("products_beforeVB", width = 3)
-                     # , valueBoxOutput("prodStores_beforeVB", width = 3)
               )
               
             ),
@@ -280,17 +273,8 @@ body <- dashboardBody(
               column(10,
                      
                      VBs_after
-                     #  valueBoxOutput("sales_afterVB")
-                     # , valueBoxOutput("qty_afterVB")
-                     # , valueBoxOutput("products_afterVB")
-                     # , valueBoxOutput("prodStores_afterVB")
-                     # #, infoBoxOutput("sales_diff")
               )
             ),
-            # fluidRow(
-            #   column(10, textOutput("data_period"))
-            #   
-            # ),
             fluidRow(
               column(10
                      , box(
@@ -442,9 +426,7 @@ server <- function(input, output, session) {
     
     req(analysis_table())
     
-    # add a dependency to the store_id
-    # esential to intialise the table
-    # otherwise chaos
+    # dependency to the store_id. esential to intialise the table
     input$store_id
     
     analysis_table() %>%
@@ -469,18 +451,18 @@ server <- function(input, output, session) {
     
     req(input$store_id)
    
-    chain_facts <- chain_facts()
+    chain_facts       <- chain_facts()
     product_sub_table <- product_sub_table()
-    acting_sub <- acting_sub()
+    acting_sub        <- acting_sub()
     
     # initial pct_within
-    pct_within        <- 
+    pct_within <- 
       subRatio() %>% 
       mutate(cross_status = if_else(Cross %in% store_assortment(), "In", "Out")) %>% 
       group_by(Target) %>% 
       summarise(pct_within = sum(SubRatio))
     
-    initial_table     <- 
+    initial_table <- 
       full_products() %>%
       mutate(Group  = input$store_id) %>% 
       left_join(
@@ -490,9 +472,9 @@ server <- function(input, output, session) {
       left_join(
         select(store_product_facts(),
                Productid,
-               #price_seg,
+               # price_seg,
                # price_wtd,
-               #price_uom,
+               # price_uom,
                penetration,
                first_date,
                last_date,
@@ -504,7 +486,8 @@ server <- function(input, output, session) {
         )
         , by = "Productid"
       ) %>%
-      # from the Segments
+      
+      # from SEGMENTS
       left_join(
         select(chain_facts,
                Category,
@@ -572,11 +555,12 @@ server <- function(input, output, session) {
         , by = "Category"
       ) %>% 
       mutate(Category = paste0(Category, "-", Categ_Name)) %>% 
-      #  New Columns.Sometimes Centimeters is 0. Division by zero
+      #  New Columns
       mutate(
         "Sales_mnth_StrCent"  = sales/dist_stores/Active_months/Centimeters,
         "Qty_mnth_StrCent"    = store_quantity/dist_stores/Active_months/Centimeters
       ) %>% 
+      #Sometimes Centimeters is 0. Division by zero results in Inf
       mutate(
         across(
           c(Sales_mnth_StrCent, Qty_mnth_StrCent), ~ if_else(is.infinite(.), NA_real_, .)
@@ -611,7 +595,7 @@ server <- function(input, output, session) {
   })
   
   # Get the order of columns
-  column_order        <- reactive({
+  column_order <- reactive({
     
     req(analysis_table())
     
@@ -698,7 +682,7 @@ server <- function(input, output, session) {
           target_quantity * SubRatio,
           0
         ),
-        # cross products lose only if the target is NEW and ENTER (In) the assortment
+        # cross products loses only if the target is NEW and enterss (In) the assortment
         cross_loss = if_else(
           is_target_new & target_status == "In",
           exp_demand * SubRatio,
@@ -740,14 +724,6 @@ server <- function(input, output, session) {
           0
         )
       ) %>%
-      # Bring the price
-      # left_join(
-      #   select(store_product_facts(),
-      #          Productid,
-      #          price_wtd
-      #          )
-      #   ,  by = c("Cross" = "Productid")
-      # ) %>% 
       left_join(
         select(chain_facts(),
                Productid,
@@ -767,11 +743,12 @@ server <- function(input, output, session) {
   table_totals        <- reactive({
     
     adjusted_quantities() %>% 
-      summarise_at(vars(
+      summarise_at(
+        vars(
         #exp_demand, 
         qty_loss, qty_gain
         #, quantity_new, sales
-      ),sum) %>% 
+      ), sum) %>% 
       rename("Qty Lost" = qty_loss,
              "Qty Gained" = qty_gain)
     
@@ -785,8 +762,7 @@ server <- function(input, output, session) {
     
     req(adjusted_quantities())
     
-    q = s
-    adjusted_quantities()%>%
+    adjusted_quantities() %>%
       summarise(quantity_new = sum(quantity_new)) %>% 
       pull(quantity_new)
     
@@ -920,7 +896,7 @@ server <- function(input, output, session) {
       ) 
   })
   
-  output$dictionary          <- renderDT({
+  output$dictionary <- renderDT({
     
     datatable(
       dictionary %>% 
@@ -939,13 +915,13 @@ server <- function(input, output, session) {
     )
   })
   
-  output$table_totals        <- renderTable(table_totals())
+  output$table_totals <- renderTable(table_totals())
   
-  output$price_seg           <- renderTable(price_seg())
+  output$price_seg <- renderTable(price_seg())
   
-  output$add_menu           <- renderUI({
+  output$add_menu <- renderUI({
     
-    if(input$side == "inout"){
+    if(input$sideMenu == "inout"){
       list(
         #h3("Select columns"),
         hr(style ="colour:white" ),
@@ -1126,7 +1102,7 @@ server <- function(input, output, session) {
   
   # OUTPOUT VB. Here, I must use the names in 'VBs_names'outside the server
   
-  output$sales_beforeVB         <- renderValueBox({
+  output$sales_beforeVB <- renderValueBox({
     
     valueBox_thin(
       euro(sales_before())
@@ -1137,7 +1113,7 @@ server <- function(input, output, session) {
     )
   })
   
-  output$sales_afterVB          <- renderValueBox({
+  output$sales_afterVB  <- renderValueBox({
     
     pct_diff <- scales::label_percent(accuracy = 0.1)(sales_after()/sales_before()-1)
     value =  paste0(euro(sales_after()),  " (", pct_diff, ")")
@@ -1151,7 +1127,7 @@ server <- function(input, output, session) {
     )
   })
   
-  output$qty_beforeVB           <- renderValueBox({
+  output$qty_beforeVB <- renderValueBox({
     
     valueBox_thin(
       scales::comma(qty_before())
@@ -1162,7 +1138,7 @@ server <- function(input, output, session) {
     )
   })
   
-  output$qty_afterVB            <- renderValueBox({
+  output$qty_afterVB <- renderValueBox({
     
     pct_diff <- scales::label_percent(accuracy = 0.1)(qty_after()/qty_before()-1)
     value =  paste0(scales::comma_format()(qty_after()),  " (", pct_diff, ")")
@@ -1176,7 +1152,7 @@ server <- function(input, output, session) {
     )
   })
   
-  output$products_beforeVB      <- renderValueBox({
+  output$products_beforeVB <- renderValueBox({
     
     valueBox_thin(
       assort_size_before()
@@ -1187,7 +1163,7 @@ server <- function(input, output, session) {
     )
   })
   
-  output$products_afterVB       <- renderValueBox({
+  output$products_afterVB <- renderValueBox({
     
     pct_diff <- scales::label_percent(accuracy = 0.1)(assort_size_after()/assort_size_before()-1)
     value =  paste0(assort_size_after(),  " (", pct_diff, ")")
@@ -1201,7 +1177,7 @@ server <- function(input, output, session) {
     )
   })
   
-  output$prodStores_beforeVB    <- renderValueBox({
+  output$prodStores_beforeVB <- renderValueBox({
     
     valueBox_thin(
       prodStores_before()
@@ -1212,7 +1188,7 @@ server <- function(input, output, session) {
     )
   })
   
-  output$prodStores_afterVB     <- renderValueBox({
+  output$prodStores_afterVB <- renderValueBox({
     
     pct_diff <- scales::label_percent(accuracy = 0.1)(prodStores_after()/prodStores_before()-1)
     value =  paste0(prodStores_after(),  " (", pct_diff, ")")
