@@ -41,6 +41,7 @@ subRatio_temp      <- readr::read_csv("Data/SubRatio.csv", col_types = col_specs
 product_facts_temp <- readr::read_csv("Data/product_facts.csv", col_types = col_specs_facts)
 segments_temp      <- readr::read_csv("Data/segments.csv", col_types = col_specs_segments) 
 
+optimum_assortment <- readr::read_csv("Data/new_assortment.csv")
 
 # fix the damn dates
 # product_facts_temp <- 
@@ -395,13 +396,65 @@ server <- function(input, output, session) {
     # invalidate when store changes
     input$store_id
     
-    
     req(store_assortment())
     req(full_products())
     
     full_products() %>%
       rowid_to_column("id") %>%
       filter(Productid %in% store_assortment()) %>% pull(id)
+  })
+  
+  
+  suggested_assortment <- reactive({
+    
+    req(input$store_level  == "Planogram")
+    
+    optimum_assortment %>% 
+      filter(
+        Category == input$category,
+        storecode == input$store_id
+      ) %>% 
+      pull(Productid) 
+    
+  })
+  
+  suggested_assortment_row_index <- reactive({
+    
+    # invalidate when store changes
+    input$store_id
+    
+    req(full_products(), suggested_assortment())
+
+    full_products() %>%
+      rowid_to_column("id") %>%
+      filter(Productid %in% suggested_assortment()) %>% pull(id)
+    
+  })
+  
+  observeEvent(input$suggest_assortment, {
+    
+    if(input$store_level  == "Planogram"){
+      
+      selectRows(analysis_table_proxy, suggested_assortment_row_index())
+      
+      showModal(modalDialog(
+        title = "Suggested Assortment",
+        "Suggested assortment Products are selected",
+        easyClose = TRUE
+      ))
+    } else (
+      
+      showModal(modalDialog(
+        title = HTML('<div  style = "color: #DC143C">Suggested Assortment is enabled only for 
+                     <code>Planogram</code> Group Level</div>'),
+        div(p("Please select ", code("Planogram"), " in the ", code("Group Level"),
+        " to enable Suggested Assortment",style = "color: #DC143C;")),
+        easyClose = TRUE
+      ))
+    )
+    
+  
+    
   })
   
   chain_quantity      <- reactive({
@@ -942,10 +995,11 @@ server <- function(input, output, session) {
           )
         ),
         actionButton("restore", "Restore assortment", icon = icon("undo"), width = '170px'),
+        actionButton("suggest_assortment", "Suggested Assortment?", icon = icon("buffer"), width = '170px'),
         #  Download
         downloadButton("down_adjusted", "Download", class = "butt"),
         tags$head(tags$style(".butt{margin: 10px 10px 10px 15px;} .butt{padding: 6px 57px 6px 33px")),
-        tags$head(tags$style("#down_adjustef{colour: #337ab7;}")),
+        tags$style(".skin-blue .sidebar .butt { color: #444; }"),
         hr(style ="colour:white" )
         
         #, actionButton("hide_cols", "Apply col selection", icon = icon("check-circle"), width = "170px")
