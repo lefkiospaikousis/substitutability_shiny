@@ -4,12 +4,6 @@
 
 # Libraries ---------------------------------------------------------------
 
-# Sotos added this call (02/07/2020). If fixed the problem. Not sure why
-# library(readr)
-# The app loads the tidyverse before readng any files
-# I think using source(..., local = TRUE) in the app.R, is the correct approach
-
-
 library(shiny)
 library(DT)
 library(shinydashboard)
@@ -18,10 +12,10 @@ library(shinyjs)
 # library(scales) # causes problems in the IKI server. I call scales::fun()
 library(tidyverse)
 
+
 options(dplyr.summarise.inform = FALSE,
         shiny.reactlog=TRUE
-        )
-# Read functions -----------------------------------------------------------
+)
 
 # NOTE:! In shiny 1.5.0 all code in ~R folder is automatically sourced
 # Don;t know what is happening in IKI server though..
@@ -31,10 +25,12 @@ options(dplyr.summarise.inform = FALSE,
 
 #store_clusters <- read_csv("Data/store_cluster.csv")
 
-categs_dim <- read_csv("Data/categs_dim.csv") %>% 
+categs_dim <- 
+  read_csv("Data/categs_dim.csv") %>% 
   mutate_all(as.character)
 
-stores_dim <- read_csv("Data/stores_dim.csv") %>% 
+stores_dim <- 
+  read_csv("Data/stores_dim.csv") %>% 
   mutate_all(as.character)
 
 subRatio_temp      <- readr::read_csv("Data/SubRatio.csv", col_types = col_specs_subRatio)
@@ -264,7 +260,6 @@ body <- dashboardBody(
             
             ,fluidRow(
               column(10,
-                     
                      VBs_before
               )
               
@@ -272,7 +267,6 @@ body <- dashboardBody(
             
             fluidRow(
               column(10,
-                     
                      VBs_after
               )
             ),
@@ -283,7 +277,6 @@ body <- dashboardBody(
                        dataTableOutput("analysis_table")
                        , width = NULL
                      )
-                     
               ),
               column(2
                      , htmlOutput("sortable_UI")
@@ -351,20 +344,6 @@ server <- function(input, output, session) {
     ))
     session$close()
   })
-  # Storecode or groupings of stores, i.e. CHAIN, cluster etc..
-  # Ithink it should have either Storecode or non-Storecode
-  # facts_mode <- reactiveVal()
-  # 
-  # observeEvent(input$store_level, {
-  #   
-  #   if(input$store_level == "Storecode"){
-  #     mode <- "store"
-  #   } else {
-  #     mode <- "group"
-  #   }
-  #   
-  #   facts_mode(mode)
-  # })
   
   out_of_assortment   <- reactive({
     
@@ -424,7 +403,7 @@ server <- function(input, output, session) {
     input$store_id
     
     req(full_products(), suggested_assortment())
-
+    
     full_products() %>%
       rowid_to_column("id") %>%
       filter(Productid %in% suggested_assortment()) %>% pull(id)
@@ -448,12 +427,12 @@ server <- function(input, output, session) {
         title = HTML('<div  style = "color: #DC143C">Suggested Assortment is enabled only for 
                      <code>Planogram</code> Group Level</div>'),
         div(p("Please select ", code("Planogram"), " in the ", code("Group Level"),
-        " to enable Suggested Assortment",style = "color: #DC143C;")),
+              " to enable Suggested Assortment",style = "color: #DC143C;")),
         easyClose = TRUE
       ))
     )
     
-  
+    
     
   })
   
@@ -503,7 +482,7 @@ server <- function(input, output, session) {
   analysis_table      <- eventReactive(store_product_facts(), {
     
     req(input$store_id)
-   
+    
     chain_facts       <- chain_facts()
     product_sub_table <- product_sub_table()
     acting_sub        <- acting_sub()
@@ -594,7 +573,7 @@ server <- function(input, output, session) {
                                   store_quantity
       )) %>%
       
-      # add the columns that will be updted
+      # add the columns that will be updated
       mutate(
         qty_loss = 0,
         qty_gain = 0,
@@ -622,14 +601,7 @@ server <- function(input, output, session) {
       select(-Categ_Name) %>% 
       select(Category, Group, Productid, everything() )
     
-    #if(is.null(input$pop_reorder)){
     initial_table
-    #} else {
-    #  initial_table %>% 
-    #    relocate(column_order())
-    #  
-    #}
-    
     
   })
   
@@ -667,16 +639,6 @@ server <- function(input, output, session) {
     
   })
   
-  # column_order2 <- reactive({
-  #   print("in here")
-  #   sortable::rank_list(
-  #     text = "Change the column ordering",
-  #     labels =  c(vars_stay, input$vars_show),  #names(analysis_table()),
-  #     input_id = "pop_reorder"
-  #   )
-  # 
-  # })
-  # 
   output$sortable_UI <- renderUI({
     
     req(input$arrange_cols)
@@ -688,8 +650,6 @@ server <- function(input, output, session) {
     )
     
   })
-  
-  #output$sortable_results <- renderPrint(input$pop_reorder)
   
   adjusted_quantities <- reactive({
     
@@ -798,10 +758,10 @@ server <- function(input, output, session) {
     adjusted_quantities() %>% 
       summarise_at(
         vars(
-        #exp_demand, 
-        qty_loss, qty_gain
-        #, quantity_new, sales
-      ), sum) %>% 
+          #exp_demand, 
+          qty_loss, qty_gain
+          #, quantity_new, sales
+        ), sum) %>% 
       rename("Qty Lost" = qty_loss,
              "Qty Gained" = qty_gain)
     
@@ -954,7 +914,7 @@ server <- function(input, output, session) {
     datatable(
       dictionary %>% 
         select(col_name, full_description)
-        ,
+      ,
       options = list(
         scrollX = TRUE, scrollY = "700px",
         pageLength  = 50,
@@ -962,8 +922,8 @@ server <- function(input, output, session) {
       ),rownames = FALSE,
       
       colnames  = c(#"Name" = "col_id",
-                    "Short name"  = "col_name",
-                    "Full description" = "full_description")
+        "Short name"  = "col_name",
+        "Full description" = "full_description")
       
     )
   })
@@ -1001,7 +961,6 @@ server <- function(input, output, session) {
         tags$head(tags$style(".butt{margin: 10px 10px 10px 15px;} .butt{padding: 6px 57px 6px 33px")),
         tags$style(".skin-blue .sidebar .butt { color: #444; }"),
         hr(style ="colour:white" )
-        
         #, actionButton("hide_cols", "Apply col selection", icon = icon("check-circle"), width = "170px")
         #, checkboxInput("arrange_cols", "Rearrange columns?")
       )
@@ -1052,39 +1011,12 @@ server <- function(input, output, session) {
   
   observeEvent(selected_rows(),{
     
-    newDt <-
-      analysis_table() %>%
-      # drop old columns
-      select(-all_of(vars_update)) %>%
-      left_join(
-        adjusted_quantities()
-        ,by = c("Productid" = "Cross")
-      ) %>%
-      # re arrnge to match the intial table
-      select(all_of(column_order()))
-    
-    # Alter the Action column according to User requirements
-    # depending on the level (Chain, Planogram/ Store)
-    if(rvalues$level == "Chain"){
-      newDt <- newDt %>%
-        mutate(
-          # in the chain, the Listing status is always YES
-          Action = if_else(Listing_status ==  "Yes" & Action == "In", "", "delist")
-        )
-    } else {
-      newDt <- newDt %>% 
-        mutate(
-          Action   = case_when(
-            # Do nothing if 
-            Listing_status == "No" & Action ==  "Out" ~ "",
-            Listing_status == "Yes" & Action ==  "In" ~ "",
-            # Change accordingly
-            Listing_status == "Yes" & Action == "Out" ~ "delist",
-            Listing_status == "No" & Action == "In" ~ "list",
-            TRUE ~ "missed it" #  hopefully i haven;t missed something :)
-          )
-        )
-    }
+    newDt <- recreate_analysis_table(initial_data = analysis_table(),
+                                     adjusted_quantities = adjusted_quantities(),
+                                     vars_update =  vars_update,
+                                     column_order = column_order(),
+                                     store_level = rvalues$level
+    )
     
     replaceData(analysis_table_proxy, newDt
                 , clearSelection = "none"
@@ -1264,41 +1196,12 @@ server <- function(input, output, session) {
     },
     content = function(file){
       
-      # recreate the table. arghhl!!!!! 
-      # TODO take it out as a function
-      newDt <-
-        analysis_table() %>%
-        # drop old columns
-        select(-all_of(vars_update)) %>%
-        left_join(
-          adjusted_quantities()
-          ,by = c("Productid" = "Cross")
-        ) %>%
-        # re arrnge to match the intial table
-        select(all_of(column_order()))
-      
-      # Alter the Action column according to User requirements
-      # depending on the level (Chain, Planogram/ Store)
-      if(rvalues$level == "Chain"){
-        newDt <- newDt %>%
-          mutate(
-            # in the chain, the Listing sttus is always YES
-            Action = if_else(Listing_status ==  "Yes" & Action == "In", "", "delist")
-          )
-      } else {
-        newDt <- newDt %>% 
-          mutate(
-            Action   = case_when(
-              # Do nothing if 
-              Listing_status == "No" & Action ==  "Out" ~ "",
-              Listing_status == "Yes" & Action ==  "In" ~ "",
-              # Change accordingly
-              Listing_status == "Yes" & Action == "Out" ~ "delist",
-              Listing_status == "No" & Action == "In" ~ "list",
-              TRUE ~ "missed it" #  hopefully i haven;t missed something :)
-            )
-          )
-      }
+      newDt <- recreate_analysis_table(initial_data = analysis_table(),
+                                       adjusted_quantities = adjusted_quantities(),
+                                       vars_update =  vars_update,
+                                       column_order = column_order(),
+                                       store_level = rvalues$level
+      )
       
       
       #  dictionary
@@ -1306,7 +1209,7 @@ server <- function(input, output, session) {
         dictionary %>%
         select("Short name" =  col_name,
                "Full description" = full_description)
-
+      
       
       #write_excel_csv(newDt, file)
       save_as_excel(data = newDt, 

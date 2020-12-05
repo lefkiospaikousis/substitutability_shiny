@@ -1,23 +1,26 @@
 #' Recreates the Analysis table after the user clicks on the table for Listing-Delisting
 #' TODO Dosument it
 recreate_analysis_table <- function(initial_data,
-                                    adjusted_qnt,
+                                    adjusted_quantities,
                                     vars_update,
-                                    column_order){
+                                    column_order,
+                                    store_level
+                                    ){
+
   temp <- 
     initial_data %>%
     # drop old columns
     select(-all_of(vars_update)) %>%
     left_join(
-      adjusted_qnt
+      adjusted_quantities
       ,by = c("Productid" = "Cross")
     ) %>%
     # re arrnge to match the intial table
     select(all_of(column_order))
-  
+
   # Alter the Action column according to User requirements
   # depending on the level (Chain, Planogram/ Store)
-  if(rvalues$level == "Chain"){
+  if(store_level == "Chain"){
     newDt <- temp %>%
       mutate(
         # in the chain, the Listing sttus is always YES
@@ -40,3 +43,14 @@ recreate_analysis_table <- function(initial_data,
   
   newDt
 }
+
+
+# func_data <- readxl::read_xlsx("temp1.xlsx")
+# 
+# shiny_data <- readxl::read_xlsx("In_Outs-Category_3631-Store_Iki (12).xlsx")
+# 
+# 
+# all.equal(func_data, shiny_data)
+# 
+# arsenal::comparedf(func_data, shiny_data)
+# 
