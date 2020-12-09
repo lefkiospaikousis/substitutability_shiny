@@ -514,6 +514,7 @@ server <- function(input, output, session) {
                dist_stores,
                store_quantity = total_quantity,
                Facings,
+               Centimeters,
                RFM_555
         )
         , by = "Productid"
@@ -533,7 +534,6 @@ server <- function(input, output, session) {
                Facings_chain = Facings,
                RFM_555_chain = RFM_555, 
                STATUS,
-               Centimeters,
                Active_months
         )
         , by = "Productid"
