@@ -298,6 +298,9 @@ body <- dashboardBody(
             ,box(title = "Assortment by Price Segment",
                  tableOutput("price_seg")
                  , width = 5
+            ),
+            box(title = "Current VS Suggested",
+                DTOutput("products_current_suggested")
             )
     ),
     tabItem("dictionary",
@@ -605,6 +608,8 @@ server <- function(input, output, session) {
     
   })
   
+  # Analytics ----
+  
   price_seg           <- reactive({
     
     assortment() %>% 
@@ -618,6 +623,40 @@ server <- function(input, output, session) {
       janitor::adorn_pct_formatting() %>% 
       janitor::adorn_ns()
   })
+  
+  output$price_seg <- renderTable(price_seg())
+  
+  
+  products_current_suggested <- reactive({
+    
+    if(input$store_level== "Planogram"){
+      
+      assortment() %>% 
+        transmute(Productid, 
+                  Current = if_else(assort_status == "In",
+                                    as.character(shiny::icon("check")),
+                                    as.character(shiny::icon("times"))
+                  )
+        ) %>% 
+        mutate(
+          Suggested = if_else(Productid %in% suggested_assortment(), 
+                              as.character(shiny::icon("check")),
+                              as.character(shiny::icon("times"))
+          )
+        )
+    } else {
+      validate("! There is no 'Suggested' Planogram for the full chain")
+    }
+    
+  })
+  
+  output$products_current_suggested <- renderDT({
+    
+    products_current_suggested() %>%
+      DT::datatable(options = list(paging = FALSE, scrollX = TRUE, scrollY = "200px"),
+                    escape = FALSE)
+  })
+  
   
   # Get the order of columns
   column_order <- reactive({
@@ -929,8 +968,6 @@ server <- function(input, output, session) {
   })
   
   output$table_totals <- renderTable(table_totals())
-  
-  output$price_seg <- renderTable(price_seg())
   
   output$add_menu <- renderUI({
     
