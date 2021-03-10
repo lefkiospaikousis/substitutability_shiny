@@ -127,3 +127,46 @@ col_specs_segments <-
     Categ_col           = col_character(),
     Category            = col_character()
   )
+
+col_specs_categ_dim <- 
+  readr::cols(
+    Category = col_character(),
+    Categ_Name = col_character(),
+    Categ_col = col_character()
+  )
+
+col_specs_store_dim <- 
+  readr::cols(
+    storecode = col_character(),
+    StoreName = col_character(),
+    Store_col = col_character()
+  )
+
+col_specs_prods_inChain <- 
+  readr::cols(
+    Level = col_double(),
+    Level_Code = col_character(),
+    Barcode = col_character(),
+    Group = col_character()
+  )
+
+col_specs_planoMap <- 
+  readr::cols(
+    Level = col_double(),
+    Level_Code = col_character(), # Category
+    PLN.name = col_character(),
+    Pln_size = col_double(),
+    Suggested_pln = col_character(),
+    Suggested_pln_size = col_double()
+  )
+
+col_specs_planograms <- 
+  readr::cols(
+    Level = col_double(),
+    Level_Code = col_character(), # Category
+    Level_Name = col_character(),
+    Suggested_pln = col_character(),
+    size = col_double(),
+    Barcode = col_character(), # Productid
+    ProductName = col_character()
+  )

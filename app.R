@@ -25,19 +25,34 @@ options(dplyr.summarise.inform = FALSE,
 
 #store_clusters <- read_csv("Data/store_cluster.csv")
 
-categs_dim <- 
-  read_csv("Data/categs_dim.csv") %>% 
-  mutate_all(as.character)
+categs_dim <- read_csv("Data/categs_dim.csv", col_types = col_specs_categ_dim)
 
-stores_dim <- 
-  read_csv("Data/stores_dim.csv") %>% 
-  mutate_all(as.character)
+stores_dim <- read_csv("Data/stores_dim.csv", col_types = col_specs_store_dim)
 
 subRatio_temp      <- readr::read_csv("Data/SubRatio.csv", col_types = col_specs_subRatio)
 product_facts_temp <- readr::read_csv("Data/product_facts.csv", col_types = col_specs_facts)
 segments_temp      <- readr::read_csv("Data/segments.csv", col_types = col_specs_segments) 
 
-optimum_assortment <- readr::read_csv("Data/new_assortment.csv")
+#optimum_assortment <- readr::read_csv("Data/new_assortment.csv")
+# now its in the plano_mapping file
+
+products_in_chain <- 
+  readr::read_csv("Data/products_in_chain.csv", col_types = col_specs_prods_inChain) %>% 
+  rename(Productid = Barcode, Category = Level_Code)
+
+plano_mapping <- 
+  read_csv("Data/mapping_old_and_new_pln.csv", col_types = col_specs_planoMap) %>% 
+  rename(Category = Level_Code)
+
+fix_planograms <- read_csv("Data/fix_planograms.csv", col_types = col_specs_planograms)
+
+fix_planograms <- 
+  fix_planograms %>% 
+  rename(
+    Category = Level_Code,
+    Productid = Barcode
+  )
+
 
 # fix the damn dates
 # product_facts_temp <- 
@@ -88,10 +103,12 @@ VBs_after <-
 a = unique(subRatio_temp$Category)
 b = unique(product_facts_temp$Category)
 c = unique(segments_temp$Category)
+d = unique(plano_mapping$Category)
+e = unique(categs_dim$Category)
 
 categories <- 
   purrr::reduce(
-    list(a,b,c), intersect
+    list(a,b,c,d, e), intersect
   )
 
 # filter the data to the valid categories in case there is a mismatch
@@ -165,7 +182,7 @@ vars_stay <- c("Category", "Productid", "Action", "sales")
 # Timeout -----------------------------------------------------------------
 
 
-timeoutSeconds <- 600
+timeoutSeconds <- 6000
 
 inactivity <- sprintf("function idleTimer() {
 var t = setTimeout(logout, %s);
@@ -233,6 +250,7 @@ sidebar <- dashboardSidebar(
               , menuItem("In & Out", tabName = "inout", icon = icon("exchange"))
               , menuItem("Sub Ratios", tabName = "subratios", icon = icon("percent"))
               , menuItem("Analytics", tabName = "analytics", icon = icon("chart-line"))
+              , menuItem("Planograms", tabName = "planograms", icon = icon("grip-lines"))
               , menuItem("Data Dictionay", tabName = "dictionary", icon = icon("book"))
               , br()
               , uiOutput("add_menu")
@@ -275,6 +293,7 @@ body <- dashboardBody(
                      , box(
                        textOutput("data_period"),
                        dataTableOutput("analysis_table")
+                       #,verbatimTextOutput("test")
                        , width = NULL
                      )
               ),
@@ -293,16 +312,40 @@ body <- dashboardBody(
             , DTOutput("subratios")
             
     ),
-    tabItem("analytics"
-            
-            ,box(title = "Assortment by Price Segment",
-                 tableOutput("price_seg")
-                 , width = 5
-            ),
-            box(title = "Current VS Suggested",
-                DTOutput("products_current_suggested")
+    tabItem("analytics",
+            fluidRow(
+              box(title = "Assortment by Price Segment",
+                  tableOutput("price_seg")
+                  , width = 5
+              ),
+              box(title = "Current VS Suggested",
+                  DTOutput("products_current_suggested")
+                  , width = 5
+              )
             )
     ),
+    
+    tabItem("planograms",
+            fluidRow(
+              box(width = 5,
+                  title = "-Suggested planogram-",
+                  DTOutput("plano_current_sugested")
+              ),
+              box(width = 5,
+                  title = "-Products within a suggested Planogram-",
+                  selectInput("suggested_pln", "Pick a Suggested Planogram",choices = NULL),
+                  DTOutput("product_in_plano")
+              )
+            ),
+            fluidRow(
+              box(width = 10,
+                  title = "-Products by Suggested Planogram-",
+                  DTOutput("product_by_plano_wide")
+              )
+            )
+    ),
+    
+    
     tabItem("dictionary",
             column(8,
                    box(width = NULL,
@@ -387,18 +430,56 @@ server <- function(input, output, session) {
   })
   
   
+  # suggested_assortment_old <- reactive({
+  #   
+  #   req(input$store_level  == "Planogram")
+  #   
+  #   optimum_assortment %>% 
+  #     filter(
+  #       Category == input$category,
+  #       storecode == input$store_id
+  #     ) %>% 
+  #     pull(Productid) 
+  #   
+  # })
+  
+  #Suggested assortments -
+  
+  # Planogram  level
   suggested_assortment <- reactive({
     
-    req(input$store_level  == "Planogram")
+    #req(input$store_level  == "Planogram")
+    #req(input$store_id != "Iki")
     
-    optimum_assortment %>% 
-      filter(
-        Category == input$category,
-        storecode == input$store_id
-      ) %>% 
-      pull(Productid) 
     
+    tryCatch(
+      {
+        if(input$store_level  == "Planogram"){
+          # Get the suggested planogram
+          plano <- 
+            filter(plano_mapping_filtered(), PLN.name == input$store_id) %>% 
+            pull(Suggested_pln) 
+          
+          filter(fix_planograms_filtered(), Suggested_pln == plano) %>% 
+            pull(Productid)
+          
+        } else{
+          unique(products_in_chain_filtered()$Productid)
+        }
+      }
+      , error = function(e) {
+        validate("Oups..! Something is wrong with the selected Planogram")
+      }
+    )
+    
+    
+  }) 
+  
+  # chain level
+  chain_suggested_assortment <- reactive({
+    unique(products_in_chain_filtered()$Productid)
   })
+  
   
   suggested_assortment_row_index <- reactive({
     
@@ -406,6 +487,16 @@ server <- function(input, output, session) {
     input$store_id
     
     req(full_products(), suggested_assortment())
+    
+    # if(input$store_level  == "Planogram"){
+    #   suggestions <- suggested_assortment()
+    # } else {
+    #   suggestions <- chain_suggested_assortment()
+    # }
+    # 
+    # full_products() %>%
+    #   rowid_to_column("id") %>%
+    #   filter(Productid %in% suggestions) %>% pull(id)
     
     full_products() %>%
       rowid_to_column("id") %>%
@@ -415,25 +506,25 @@ server <- function(input, output, session) {
   
   observeEvent(input$suggest_assortment, {
     
-    if(input$store_level  == "Planogram"){
-      
-      selectRows(analysis_table_proxy, suggested_assortment_row_index())
-      
-      showModal(modalDialog(
-        title = "Suggested Assortment",
-        "Suggested assortment Products are selected",
-        easyClose = TRUE
-      ))
-    } else (
-      
-      showModal(modalDialog(
-        title = HTML('<div  style = "color: #DC143C">Suggested Assortment is enabled only for 
-                     <code>Planogram</code> Group Level</div>'),
-        div(p("Please select ", code("Planogram"), " in the ", code("Group Level"),
-              " to enable Suggested Assortment",style = "color: #DC143C;")),
-        easyClose = TRUE
-      ))
-    )
+    #if(input$store_level  == "Planogram"){
+    
+    selectRows(analysis_table_proxy, suggested_assortment_row_index())
+    
+    showModal(modalDialog(
+      title = "Suggested Assortment",
+      "Suggested assortment Products are selected",
+      easyClose = TRUE
+    ))
+    # } else (
+    #   
+    #   showModal(modalDialog(
+    #     title = HTML('<div  style = "color: #DC143C">Suggested Assortment is enabled only for 
+    #                  <code>Planogram</code> Group Level</div>'),
+    #     div(p("Please select ", code("Planogram"), " in the ", code("Group Level"),
+    #           " to enable Suggested Assortment",style = "color: #DC143C;")),
+    #     easyClose = TRUE
+    #   ))
+    # )
     
     
     
@@ -627,35 +718,130 @@ server <- function(input, output, session) {
   output$price_seg <- renderTable(price_seg())
   
   
+  ## Planograms  ----
   products_current_suggested <- reactive({
     
-    if(input$store_level== "Planogram"){
-      
-      assortment() %>% 
-        transmute(Productid, 
-                  Current = if_else(assort_status == "In",
-                                    as.character(shiny::icon("check")),
-                                    as.character(shiny::icon("times"))
-                  )
-        ) %>% 
-        mutate(
-          Suggested = if_else(Productid %in% suggested_assortment(), 
-                              as.character(shiny::icon("check")),
-                              as.character(shiny::icon("times"))
-          )
+    req(suggested_assortment(),
+        assortment()
+    )
+    
+    #if(input$store_level== "Planogram"){
+    
+    assortment() %>% 
+      transmute(Productid, 
+                Current = if_else(assort_status == "In",
+                                  as.character(shiny::icon("check")),
+                                  as.character(shiny::icon("times"))
+                )
+      ) %>% 
+      mutate(
+        Suggested = if_else(Productid %in% suggested_assortment(), 
+                            as.character(shiny::icon("check")),
+                            as.character(shiny::icon("times"))
         )
-    } else {
-      validate("! There is no 'Suggested' Planogram for the full chain")
-    }
+      )
+    # } else {
+    #   validate("! There is no 'Suggested' Planogram for the full chain")
+    # }
     
   })
   
   output$products_current_suggested <- renderDT({
     
     products_current_suggested() %>%
-      DT::datatable(options = list(paging = FALSE, scrollX = TRUE, scrollY = "200px"),
-                    escape = FALSE)
+      DT::datatable(
+        options = list(
+          paging = FALSE, scrollX = TRUE, scrollY = "200px"
+        ),
+        escape = FALSE,
+        rownames = FALSE
+      )
   })
+  
+  
+  # Products by Suggested Planogram
+  product_in_plano <- reactive({
+    
+    fix_planograms_filtered() %>% 
+      filter(Suggested_pln == input$suggested_pln) %>% 
+      select(
+        ProductName, 
+        Productid
+      )
+    
+    
+  })
+  
+  output$product_in_plano <- renderDT({
+    
+    product_in_plano() %>% 
+      datatable(
+        options = list(
+          paging = FALSE, 
+          scrollX = TRUE, scrollY = "220px",
+          rownames = FALSE
+        )
+      )
+    
+  })
+  
+  plano_current_sugested <- reactive({
+    select(plano_mapping_filtered(),
+           'Current Planogram' = PLN.name, 
+           'Suggested Planogram' = Suggested_pln
+    )
+  })
+  
+  output$plano_current_sugested <- renderDT({
+    plano_current_sugested() %>% 
+      datatable(
+        options = list(
+          paging = FALSE, 
+          scrollX = TRUE, scrollY = "300px",
+          rownames = FALSE
+        )
+      )
+  })
+  
+  
+  product_by_plano_wide <- reactive({
+    
+    fix_planograms %>% 
+      filter(
+        Category == input$category
+      ) %>% 
+      select(
+        Suggested_pln,
+        ProductName, 
+        Productid
+      ) %>% 
+      mutate(exists = TRUE) %>% 
+      complete(
+        Suggested_pln, nesting(ProductName, Productid), fill = list(exists = FALSE)
+      ) %>% 
+      mutate(
+        exists = if_else(exists, as.character(icon("check")), NA_character_)
+      ) %>% 
+      pivot_wider(
+        names_from = Suggested_pln, 
+        values_from = exists, 
+        names_prefix= "Planogram "
+      ) 
+  })
+  
+  output$product_by_plano_wide <- renderDataTable({
+    
+    datatable(product_by_plano_wide(),
+              escape = FALSE,
+              options = list(
+                paging = FALSE, 
+                scrollX = TRUE, scrollY = "300px",
+                rownames = FALSE
+              )
+    )
+    
+  })
+  
   
   
   # Get the order of columns
@@ -707,7 +893,7 @@ server <- function(input, output, session) {
                fill = list(SubRatio =0)
       ) %>% 
       
-      ## add the new assortment Action and sales (if was in assortment)
+      ## add the new <- Action and sales (if was in assortment)
       # for Target
       left_join(
         select(assortment(),
@@ -1356,6 +1542,17 @@ server <- function(input, output, session) {
     
   })
   
+  fix_planograms_filtered <- reactive({filter(fix_planograms, Category == input$category)})
+  
+  observeEvent(input$category, {
+    choices <- unique(fix_planograms_filtered()$Suggested_pln)
+    updateSelectInput(session, "suggested_pln",choices = choices )
+  })
+  
+  plano_mapping_filtered <- reactive({filter(plano_mapping, Category == input$category)})
+  
+  products_in_chain_filtered <- reactive({filter(products_in_chain, Category == input$category)})
+  
   # -------------------------------------#
   
   chain_facts       <- reactive({
@@ -1398,7 +1595,7 @@ server <- function(input, output, session) {
   n_products        <- reactive(nrow(chain_facts()))
   
   product_sub_table <- reactive({
-    
+    # TODO Check Category = 8219.It breaks. No Secondary products
     subRatio() %>%
       mutate(Cross = paste0(Cross, "-", CrossProdName)) %>% 
       group_by(Target) %>%
