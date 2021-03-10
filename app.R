@@ -273,7 +273,7 @@ sidebar <- dashboardSidebar(
                   )
                 ),
                 actionButton("restore", "Restore assortment", icon = icon("undo"), width = '170px'),
-                actionButton("suggest_assortment", "Suggested Assortment?", icon = icon("buffer"), width = '170px'),
+                actionButton("suggest_assortment", "Suggested Assortment", icon = icon("buffer"), width = '170px'),
                 #  Download
                 downloadButton("down_adjusted", "Download", class = "butt"),
                 tags$head(tags$style(".butt{margin: 10px 10px 10px 15px;} .butt{padding: 6px 57px 6px 33px")),
@@ -300,7 +300,6 @@ body <- dashboardBody(
       #background-color: #00acd6;
     )
   ),
-  
   tabItems(
     
     tabItem("inout"
@@ -318,7 +317,7 @@ body <- dashboardBody(
               )
             ),
             fluidRow(
-              column(10
+              column(12
                      , box(
                        textOutput("data_period"),
                        dataTableOutput("analysis_table")
@@ -485,12 +484,18 @@ server <- function(input, output, session) {
       {
         if(input$store_level  == "Planogram"){
           # Get the suggested planogram
+         
           plano <- 
             filter(plano_mapping_filtered(), PLN.name == input$store_id) %>% 
             pull(Suggested_pln) 
           
-          filter(fix_planograms_filtered(), Suggested_pln == plano) %>% 
-            pull(Productid)
+          # perhaps some planograms do not have suggestions
+          if(length(plano) >0){
+            filter(fix_planograms_filtered(), Suggested_pln == plano) %>% 
+              pull(Productid)
+          } else {
+            plano # character(0)
+          }
           
         } else{
           unique(products_in_chain_filtered()$Productid)
@@ -503,12 +508,6 @@ server <- function(input, output, session) {
     
     
   }) 
-  
-  # chain level
-  chain_suggested_assortment <- reactive({
-    unique(products_in_chain_filtered()$Productid)
-  })
-  
   
   suggested_assortment_row_index <- reactive({
     
@@ -1067,6 +1066,9 @@ server <- function(input, output, session) {
       "<div data-container='body' title={descr_html} data-toggle='tooltip'>{names(col_names)}</div>"
     )
     
+    # for colouring  the rows
+    products_out <- setdiff(full_products()$Productid, suggested_assortment())
+    
     analysis_table() %>% 
       DT::datatable(
         style = "bootstrap"
@@ -1137,6 +1139,10 @@ server <- function(input, output, session) {
         columns = seq_along(col_names)
         ,"white-space"="nowrap"
       ) %>%
+      formatStyle("Productid",
+                  target='row',
+                  color = styleEqual(products_out,rep('red',length(products_out)) )
+      ) %>% 
       {.}
   })
   
@@ -1625,6 +1631,7 @@ server <- function(input, output, session) {
   n_products        <- reactive(nrow(chain_facts()))
   
   product_sub_table <- reactive({
+    
     # TODO Check Category = 8219.It breaks. No Secondary products
     subRatio() %>%
       mutate(Cross = paste0(Cross, "-", CrossProdName)) %>% 
@@ -1635,8 +1642,8 @@ server <- function(input, output, session) {
       mutate(rank = if_else(rank == 1, "primary", "secondary")) %>%
       select(Target, Cross, rank) %>% 
       spread(rank, Cross) %>% 
-      separate(primary, c("PrimarySub_code","PrimarySub_name"),sep = "-") %>% 
-      separate(secondary, c("SecondarySub_code","SecondarySub_name"),sep = "-")
+      separate(primary, c("PrimarySub_code","PrimarySub_name"),sep = "-",extra = "merge") %>% 
+      separate(secondary, c("SecondarySub_code","SecondarySub_name"),sep = "-",extra = "merge")
     
     
     
