@@ -175,8 +175,8 @@ vars_update <- c("qty_loss", "qty_gain", "Action",
 
 
 # These columns stay on the table despite the user's selection
-vars_stay <- c("Category", "Productid", "Action", "sales")
-
+vars_stay <- c("Productid", "Action", "sales")
+#"Category", 
 
 
 # Timeout -----------------------------------------------------------------
@@ -253,7 +253,36 @@ sidebar <- dashboardSidebar(
               , menuItem("Planograms", tabName = "planograms", icon = icon("grip-lines"))
               , menuItem("Data Dictionay", tabName = "dictionary", icon = icon("book"))
               , br()
-              , uiOutput("add_menu")
+              #h3("Select columns"),
+              ,hr(style ="colour:white" )
+              , conditionalPanel(
+                condition = "input.sideMenu == 'inout'"
+                ,shinyWidgets::pickerInput(
+                  "vars_show",
+                  label = NULL,
+                  choices = dict_col_names,#setdiff(names(analysis_table()),  vars_stay),
+                  selected = dict_col_names,  #[dict_col_names!="Category"],#setdiff(names(analysis_table()),  vars_stay),
+                  multiple = TRUE,
+                  options = list(`actions-box` = TRUE,
+                                 `live-Search`  = TRUE,
+                                 `selected-text-format`= "count",
+                                 `count-selected-text` = "{0} columns selected",
+                                 liveSearchStyle = "contains",
+                                 title = "Click & select",
+                                 VirtualScroll  = TRUE
+                  )
+                ),
+                actionButton("restore", "Restore assortment", icon = icon("undo"), width = '170px'),
+                actionButton("suggest_assortment", "Suggested Assortment?", icon = icon("buffer"), width = '170px'),
+                #  Download
+                downloadButton("down_adjusted", "Download", class = "butt"),
+                tags$head(tags$style(".butt{margin: 10px 10px 10px 15px;} .butt{padding: 6px 57px 6px 33px")),
+                tags$style(".skin-blue .sidebar .butt { color: #444; }"),
+                hr(style ="colour:white" )
+                #, actionButton("hide_cols", "Apply col selection", icon = icon("check-circle"), width = "170px")
+                #, checkboxInput("arrange_cols", "Rearrange columns?")
+              )
+              #, uiOutput("add_menu")
               
   )
   
@@ -1155,40 +1184,39 @@ server <- function(input, output, session) {
   
   output$table_totals <- renderTable(table_totals())
   
-  output$add_menu <- renderUI({
-    
-    if(input$sideMenu == "inout"){
-      list(
-        #h3("Select columns"),
-        hr(style ="colour:white" ),
-        
-        shinyWidgets::pickerInput(
-          "vars_show",
-          label = NULL,
-          choices = setdiff(names(analysis_table()),  vars_stay),
-          selected = setdiff(names(analysis_table()),  vars_stay),
-          multiple = TRUE,
-          options = list(`actions-box` = TRUE,
-                         `live-Search`  = TRUE,
-                         `selected-text-format`= "count",
-                         `count-selected-text` = "{0} columns selected",
-                         liveSearchStyle = "contains",
-                         title = "Click & select",
-                         VirtualScroll  = TRUE
-          )
-        ),
-        actionButton("restore", "Restore assortment", icon = icon("undo"), width = '170px'),
-        actionButton("suggest_assortment", "Suggested Assortment?", icon = icon("buffer"), width = '170px'),
-        #  Download
-        downloadButton("down_adjusted", "Download", class = "butt"),
-        tags$head(tags$style(".butt{margin: 10px 10px 10px 15px;} .butt{padding: 6px 57px 6px 33px")),
-        tags$style(".skin-blue .sidebar .butt { color: #444; }"),
-        hr(style ="colour:white" )
-        #, actionButton("hide_cols", "Apply col selection", icon = icon("check-circle"), width = "170px")
-        #, checkboxInput("arrange_cols", "Rearrange columns?")
-      )
-    } else NULL
-  })
+  # output$add_menu <- renderUI({
+  #   #browser()
+  #   if(input$sideMenu == "inout"){
+  #     list(
+  #       #h3("Select columns"),
+  #       hr(style ="colour:white" ),
+  #       shinyWidgets::pickerInput(
+  #         "vars_show",
+  #         label = NULL,
+  #         choices = dict_col_names,#setdiff(names(analysis_table()),  vars_stay),
+  #         selected = dict_col_names,#setdiff(names(analysis_table()),  vars_stay),
+  #         multiple = TRUE,
+  #         options = list(`actions-box` = TRUE,
+  #                        `live-Search`  = TRUE,
+  #                        `selected-text-format`= "count",
+  #                        `count-selected-text` = "{0} columns selected",
+  #                        liveSearchStyle = "contains",
+  #                        title = "Click & select",
+  #                        VirtualScroll  = TRUE
+  #         )
+  #       ),
+  #       actionButton("restore", "Restore assortment", icon = icon("undo"), width = '170px'),
+  #       actionButton("suggest_assortment", "Suggested Assortment?", icon = icon("buffer"), width = '170px'),
+  #       #  Download
+  #       downloadButton("down_adjusted", "Download", class = "butt"),
+  #       tags$head(tags$style(".butt{margin: 10px 10px 10px 15px;} .butt{padding: 6px 57px 6px 33px")),
+  #       tags$style(".skin-blue .sidebar .butt { color: #444; }"),
+  #       hr(style ="colour:white" )
+  #       #, actionButton("hide_cols", "Apply col selection", icon = icon("check-circle"), width = "170px")
+  #       #, checkboxInput("arrange_cols", "Rearrange columns?")
+  #     )
+  #   } else NULL
+  # })
   
   output$data_period <- renderText({
     
@@ -1439,8 +1467,10 @@ server <- function(input, output, session) {
                     dictionary  = dictionary,
                     filename  = file, 
                     vars_pct = vars_percent, 
+                    vars_rnd0 = c(vars_round_0,vars_currency),
                     vars_rnd2 = vars_round_2,
-                    vars_rnd3 = c(vars_round_3, vars_curr_rnd3)
+                    vars_rnd3 = c(vars_round_3, vars_curr_rnd3),
+                    dict_col_names = dict_col_names
       )
     }
   )
