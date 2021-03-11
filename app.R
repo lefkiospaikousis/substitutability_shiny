@@ -53,6 +53,11 @@ fix_planograms <-
     Productid = Barcode
   )
 
+monthly_ratios <- 
+  read_csv("Data/monthly_ratios.csv",col_types = col_specs_monthly_ratios) %>% 
+  rename(Productid = Barcode, Category = Level_Code) %>% 
+  mutate(Group = recode(Group, "CHAIN" =  "Iki"))
+  
 
 # fix the damn dates
 # product_facts_temp <- 
@@ -77,10 +82,11 @@ dict_description <-
   deframe()
 
 # Refactoring the ValueBoxes
-VBs_names <- c("sales", "qty", "products", "prodStores")
+VBs_names_bfr  <- c("sales", "qty", "products", "prodStores")
+VBs_names_aftr <- c("sales_adj", "qty", "products", "prodStores")
 
-before_VBs <- paste0(VBs_names, "_beforeVB")
-after_VBs  <- paste0(VBs_names, "_afterVB")
+before_VBs <- paste0(VBs_names_bfr, "_beforeVB")
+after_VBs  <- paste0(VBs_names_aftr, "_afterVB")
 
 width_VB  <- round(12/length(before_VBs))
 
@@ -155,13 +161,13 @@ vars_round_0 <- c("qty_loss", "qty_gain", "quantity_new",
                   "exp_demand", "store_quantity", "chain_quantity"
 )
 
-vars_round_2 <- c("Wt1","price_wtd" ,"price_uom")
+vars_round_2 <- c("Wt1","price_wtd" ,"price_uom", "ratio")
 
 vars_round_3 <- c("Qty_mnth_StrCent")
 
 vars_curr_rnd3 <- c("Sales_mnth_StrCent") # Currency and round to 3
 
-vars_currency <- c("sales") # Currency
+vars_currency <- c("sales", "sales_adjusted") # Currency
 
 # These columns are updated on users' click
 # the price_wtd needs to be here. If not the code breaks. can't undersstand why
@@ -170,7 +176,7 @@ vars_currency <- c("sales") # Currency
 vars_update <- c("qty_loss", "qty_gain", "Action", 
                  "exp_demand", "quantity_new", 
                  "store_share_new", "pct_within", "price_wtd"
-                 ,"sales"
+                 ,"sales", "sales_adjusted"
 )
 
 
@@ -621,7 +627,7 @@ server <- function(input, output, session) {
       mutate(cross_status = if_else(Cross %in% store_assortment(), "In", "Out")) %>% 
       group_by(Target) %>% 
       summarise(pct_within = sum(SubRatio))
-    
+    #browser()
     initial_table <- 
       full_products() %>%
       mutate(Group  = input$store_id) %>% 
@@ -647,7 +653,10 @@ server <- function(input, output, session) {
         )
         , by = "Productid"
       ) %>%
-      
+      left_join(
+        select(monthly_ratios_filtered(), Productid, ratio)
+              ,by = "Productid"
+      ) %>% 
       # from SEGMENTS
       left_join(
         select(chain_facts,
@@ -707,8 +716,8 @@ server <- function(input, output, session) {
         qty_gain = 0,
         quantity_new = store_quantity,
         store_share_new = store_share,
-        sales = quantity_new * price_wtd
-        
+        sales = quantity_new * price_wtd,
+        sales_adjusted = quantity_new * price_wtd / ratio
       ) %>% 
       left_join(
         categs_dim[c("Category", "Categ_Name")]
@@ -924,7 +933,7 @@ server <- function(input, output, session) {
     req(analysis_table())
     input$Category
     input$store_id
-    
+    #browser()
     temp <-   
       subRatio() %>%
       # mutate(
@@ -1012,10 +1021,19 @@ server <- function(input, output, session) {
         ),
         by = c("Cross" = "Productid")
       ) %>%
+      # bring the ratio to calculate the sales_adjusted
+      left_join(
+        select(monthly_ratios_filtered(), Productid, ratio)
+        , by = c("Cross" = "Productid")
+      ) %>% 
       mutate(
         store_share_new = quantity_new / sum(quantity_new)
         ,sales = quantity_new * price_wtd
-      )
+        , sales_adjusted = quantity_new * price_wtd /ratio
+      ) %>% 
+      # remove what you don;t need
+      select(-ratio) %>% 
+      {.}
     
     adjusted
     
@@ -1323,6 +1341,17 @@ server <- function(input, output, session) {
     
     
   })
+  
+  sales_before_adj        <- reactive({
+    
+    analysis_table() %>% 
+      summarise(
+        sales = sum(sales_adjusted, na.rm = TRUE)
+      ) %>% pull(sales)
+    
+    
+  })
+  
   sales_after         <- reactive({
     input$store_id
     adjusted_quantities() %>% 
@@ -1330,6 +1359,15 @@ server <- function(input, output, session) {
         sales = sum(sales, na.rm = TRUE)
       ) %>% pull(sales)
   })
+  
+  sales_after_adj         <- reactive({
+    input$store_id
+    adjusted_quantities() %>% 
+      summarise(
+        sales = sum(sales_adjusted, na.rm = TRUE)
+      ) %>% pull(sales)
+  })
+  
   qty_before          <- reactive({
     input$store_id
     sum(store_product_facts()$total_quantity, na.rm = TRUE)
@@ -1379,6 +1417,21 @@ server <- function(input, output, session) {
     valueBox_thin(
       value 
       , subtitle = "Sales after"
+      #, icon = icon("money-bill")
+      , width = 2
+      , color = col_box_after
+    )
+  })
+  
+  output$sales_adj_afterVB  <- renderValueBox({
+    # Adjusted sales by the 'ratio'
+    pct_diff <- scales::label_percent(accuracy = 0.01)(sales_after_adj()/sales_before_adj()-1)
+    #value =  paste0(euro(sales_after_adj()),  " (", pct_diff, ")")
+    value =  pct_diff
+    
+    valueBox_thin(
+      value 
+      , subtitle = "Difference After (Adjusted)"
       #, icon = icon("money-bill")
       , width = 2
       , color = col_box_after
@@ -1604,6 +1657,13 @@ server <- function(input, output, session) {
   
   products_in_chain_filtered <- reactive({filter(products_in_chain, Category == input$category)})
   
+  monthly_ratios_filtered <- reactive({
+    
+    filter(monthly_ratios,
+           Category == input$category,
+           Group == input$store_id
+           )
+  })
   # -------------------------------------#
   
   chain_facts       <- reactive({

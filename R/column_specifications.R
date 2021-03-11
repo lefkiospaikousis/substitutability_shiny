@@ -170,3 +170,13 @@ col_specs_planograms <-
     Barcode = col_character(), # Productid
     ProductName = col_character()
   )
+
+
+col_specs_monthly_ratios <- 
+  readr::cols(
+    Barcode = col_character(),
+    ratio = col_double(),
+    Group = col_character(),
+    Level = col_double(),
+    Level_Code = col_double()
+  )
