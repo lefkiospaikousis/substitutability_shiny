@@ -57,7 +57,7 @@ monthly_ratios <-
   read_csv("Data/monthly_ratios.csv",col_types = col_specs_monthly_ratios) %>% 
   rename(Productid = Barcode, Category = Level_Code) %>% 
   mutate(Group = recode(Group, "CHAIN" =  "Iki"))
-  
+
 
 # fix the damn dates
 # product_facts_temp <- 
@@ -82,8 +82,8 @@ dict_description <-
   deframe()
 
 # Refactoring the ValueBoxes
-VBs_names_bfr  <- c("sales", "qty", "products", "prodStores")
-VBs_names_aftr <- c("sales_adj", "qty", "products", "prodStores")
+VBs_names_bfr  <- c("sales", "qty", "products")#, "prodStores")
+VBs_names_aftr <- c("sales_adj", "qty", "products")#, "prodStores")
 
 before_VBs <- paste0(VBs_names_bfr, "_beforeVB")
 after_VBs  <- paste0(VBs_names_aftr, "_afterVB")
