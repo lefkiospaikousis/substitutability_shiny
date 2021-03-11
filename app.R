@@ -347,6 +347,7 @@ body <- dashboardBody(
                   , width = 5
               ),
               box(title = "Current VS Suggested",
+                  textOutput("planogram_name"),
                   DTOutput("products_current_suggested")
                   , width = 5
               )
@@ -400,11 +401,16 @@ ui <- dashboardPage(header, sidebar, body, title = "RZ SUB")
 server <- function(input, output, session) {
   
   rvalues <- reactiveValues(
-    level = NULL
+    level = NULL,
+    planogram=NULL
   )
   
   observeEvent(input$store_level, {
     rvalues$level = input$store_level
+  })
+  
+  observeEvent(input$store_id, {
+    rvalues$planogram = input$store_id
   })
   
   # https://stackoverflow.com/questions/33839543/shiny-server-session-time-out-doesnt-work
@@ -749,28 +755,35 @@ server <- function(input, output, session) {
   ## Planograms  ----
   products_current_suggested <- reactive({
     
-    req(suggested_assortment(),
-        assortment()
-    )
+    # req(suggested_assortment(),
+    #     assortment()
+    # )
+    req(assortment())
     
-    #if(input$store_level== "Planogram"){
-    
-    assortment() %>% 
-      transmute(Productid, 
-                Current = if_else(assort_status == "In",
-                                  as.character(shiny::icon("check")),
-                                  as.character(shiny::icon("times"))
-                )
-      ) %>% 
-      mutate(
-        Suggested = if_else(Productid %in% suggested_assortment(), 
-                            as.character(shiny::icon("check")),
-                            as.character(shiny::icon("times"))
+    if(length(suggested_assortment()) == 0 ) {
+      validate("Sorry, no suggestions were detected for this planogram")
+      
+    } else {
+      #if(input$store_level== "Planogram"){
+      
+      assortment() %>% 
+        transmute(Productid, 
+                  Current = if_else(assort_status == "In",
+                                    as.character(shiny::icon("check")),
+                                    as.character(shiny::icon("times"))
+                  )
+        ) %>% 
+        mutate(
+          Suggested = if_else(Productid %in% suggested_assortment(), 
+                              as.character(shiny::icon("check")),
+                              as.character(shiny::icon("times"))
+          )
         )
-      )
-    # } else {
-    #   validate("! There is no 'Suggested' Planogram for the full chain")
-    # }
+      # } else {
+      #   validate("! There is no 'Suggested' Planogram for the full chain")
+      # }
+    }
+    
     
   })
   
@@ -786,7 +799,9 @@ server <- function(input, output, session) {
       )
   })
   
-  
+  output$planogram_name <- renderText({
+    paste0("Your are viewing planogram: ", rvalues$planogram)
+    })
   # Products by Suggested Planogram
   product_in_plano <- reactive({
     
@@ -1449,7 +1464,7 @@ server <- function(input, output, session) {
   
   output$down_adjusted <- downloadHandler(
     filename = function(){
-      paste("In_Outs","-Category_", input$category,"-Store_", input$store_id, ".xlsx", sep="")
+      paste("In_Outs","-Category_", input$category,"-Planogram_", input$store_id, ".xlsx", sep="")
     },
     content = function(file){
       
