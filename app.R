@@ -1100,7 +1100,8 @@ server <- function(input, output, session) {
     )
     
     # for colouring  the rows
-    products_out <- setdiff(full_products()$Productid, suggested_assortment())
+    #products_out <- setdiff(full_products()$Productid, suggested_assortment())
+    products_out <- setdiff(full_products()$Productid, unique(products_in_chain_filtered()$Productid))
     
     analysis_table() %>% 
       DT::datatable(
