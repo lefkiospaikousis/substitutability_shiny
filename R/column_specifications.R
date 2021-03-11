@@ -180,3 +180,14 @@ col_specs_monthly_ratios <-
     Level = col_double(),
     Level_Code = col_double()
   )
+
+col_specs_status_9 <- 
+  readr::cols(
+    Level_Code = col_character(),
+    Level_Name = col_character(),
+    Barcode = col_character(),
+    ProductName = col_character(),
+    Level = col_double(),
+    STATUS = col_character(),
+    RFM_POSITION = col_double()
+  )

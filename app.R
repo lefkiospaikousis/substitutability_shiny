@@ -58,6 +58,14 @@ monthly_ratios <-
   rename(Productid = Barcode, Category = Level_Code) %>% 
   mutate(Group = recode(Group, "CHAIN" =  "Iki"))
 
+status_9_check <- 
+  read_csv("Data/status_9_check.csv", col_types = col_specs_status_9) %>% 
+  rename(Productid = Barcode, 
+         Category = Level_Code,
+         Status = STATUS
+  ) 
+
+
 
 # fix the damn dates
 # product_facts_temp <- 
@@ -339,23 +347,34 @@ body <- dashboardBody(
             )
             
     ),
-    tabItem("subratios"
-            , h4("Substitutability ratios ")
-            , p("When the Target product is removed, X% of the demand will be substituted by the Cross product")
-            , downloadButton("down_subratios", "Download")
-            , DTOutput("subratios")
+    tabItem("subratios",
+            box(width = 12,
+                title = "Substitutability ratios"
+                , p("When the Target product is removed, X% of the demand will be substituted by the Cross product")
+                , downloadButton("down_subratios", "Download")
+                , p("  ")
+                , DTOutput("subratios")
+                )
+            
             
     ),
     tabItem("analytics",
             fluidRow(
-              box(title = "Assortment by Price Segment",
-                  tableOutput("price_seg")
-                  , width = 5
-              ),
-              box(title = "Current VS Suggested",
+              box(title = "-Product Assortment Status-",
                   textOutput("planogram_name"),
                   DTOutput("products_current_suggested")
-                  , width = 5
+                  , width = 6
+              ),
+              box(title = "-WHAT'S A GOOD TABLE NAME to put here?-",
+                  DTOutput("status_9"),
+                  width = 6
+                  
+              )
+            ),
+            fluidRow(
+              box(title = "Assortment by Price Segment",
+                  tableOutput("price_seg")
+                  , width = 6
               )
             )
     ),
@@ -496,7 +515,7 @@ server <- function(input, output, session) {
       {
         if(input$store_level  == "Planogram"){
           # Get the suggested planogram
-         
+          
           plano <- 
             filter(plano_mapping_filtered(), PLN.name == input$store_id) %>% 
             pull(Suggested_pln) 
@@ -655,7 +674,7 @@ server <- function(input, output, session) {
       ) %>%
       left_join(
         select(monthly_ratios_filtered(), Productid, ratio)
-              ,by = "Productid"
+        ,by = "Productid"
       ) %>% 
       # from SEGMENTS
       left_join(
@@ -704,6 +723,7 @@ server <- function(input, output, session) {
       mutate(
         store_share = store_quantity / sum(store_quantity, na.rm = TRUE),
         chain_share = chain_quantity / sum(chain_quantity)
+        #, chain_share_adjusted = (chain_quantity/ratio) sum(chain_quantity/ratio)
       ) %>%
       mutate(exp_demand = if_else(Listing_status == "No",
                                   sum(store_quantity) / (1 - sum(chain_share[Listing_status == "No"]))*chain_share,
@@ -777,15 +797,19 @@ server <- function(input, output, session) {
       
       assortment() %>% 
         transmute(Productid, 
-                  Current = if_else(assort_status == "In",
-                                    as.character(shiny::icon("check")),
-                                    as.character(shiny::icon("times"))
+                  Selected = if_else(assort_status == "In",
+                                     as.character(shiny::icon("check")),
+                                     as.character(shiny::icon("times"))
                   )
         ) %>% 
         mutate(
           Suggested = if_else(Productid %in% suggested_assortment(), 
                               as.character(shiny::icon("check")),
                               as.character(shiny::icon("times"))
+          ),
+          Current = if_else(Productid %in% store_assortment(),
+                            as.character(shiny::icon("check")),
+                            as.character(shiny::icon("times"))
           )
         )
       # } else {
@@ -801,7 +825,7 @@ server <- function(input, output, session) {
     products_current_suggested() %>%
       DT::datatable(
         options = list(
-          paging = FALSE, scrollX = TRUE, scrollY = "200px"
+          paging = FALSE, scrollX = TRUE, scrollY = "300px"
         ),
         escape = FALSE,
         rownames = FALSE
@@ -810,7 +834,7 @@ server <- function(input, output, session) {
   
   output$planogram_name <- renderText({
     paste0("Your are viewing planogram: ", rvalues$planogram)
-    })
+  })
   # Products by Suggested Planogram
   product_in_plano <- reactive({
     
@@ -1633,6 +1657,7 @@ server <- function(input, output, session) {
       deframe()
     
     shinyWidgets::updatePickerInput(session, "store_id", choices = choices)
+    
   })
   
   
@@ -1647,11 +1672,18 @@ server <- function(input, output, session) {
     
   })
   
+  observeEvent(store_product_facts(),{
+    
+    #the cols_show stays the same as before
+    shinyWidgets::updatePickerInput(session, "vars_show", selected = dict_col_names)
+  })
+  
   fix_planograms_filtered <- reactive({filter(fix_planograms, Category == input$category)})
   
   observeEvent(input$category, {
     choices <- unique(fix_planograms_filtered()$Suggested_pln)
     updateSelectInput(session, "suggested_pln",choices = choices )
+    
   })
   
   plano_mapping_filtered <- reactive({filter(plano_mapping, Category == input$category)})
@@ -1663,7 +1695,24 @@ server <- function(input, output, session) {
     filter(monthly_ratios,
            Category == input$category,
            Group == input$store_id
-           )
+    )
+  })
+  
+  status_9_check_filtered <- reactive({
+    filter(status_9_check,
+           Category == input$category
+    )
+  })
+  
+  output$status_9 <- renderDT({
+    status_9_check_filtered() %>% 
+      select(Productid, ProductName, Status, "RFM position" = RFM_POSITION ) %>% 
+      datatable(
+        options = list(
+          paging = FALSE, scrollX = TRUE, scrollY = "300px"
+        ),
+        rownames = FALSE
+      )
   })
   # -------------------------------------#
   
@@ -1724,7 +1773,7 @@ server <- function(input, output, session) {
     
     
   })
-   
+  
 }
 # Run the application
 shinyApp(ui = ui, server = server)
