@@ -91,7 +91,7 @@ dict_description <-
 
 # Refactoring the ValueBoxes
 VBs_names_bfr  <- c("sales", "qty", "products")#, "prodStores")
-VBs_names_aftr <- c("sales_adj", "qty", "products")#, "prodStores")
+VBs_names_aftr <- c("sales_adj", "qty_adj", "products")#, "prodStores")
 
 before_VBs <- paste0(VBs_names_bfr, "_beforeVB")
 after_VBs  <- paste0(VBs_names_aftr, "_afterVB")
@@ -331,7 +331,11 @@ body <- dashboardBody(
             
             fluidRow(
               column(10,
-                     VBs_after
+                     conditionalPanel(
+                       condition = "input.store_level == 'Planogram'",
+                       VBs_after
+                     )
+                     
               )
             ),
             fluidRow(
@@ -1409,26 +1413,45 @@ server <- function(input, output, session) {
       ) %>% pull(sales)
   })
   
+  #-----#
   qty_before          <- reactive({
     input$store_id
     sum(store_product_facts()$total_quantity, na.rm = TRUE)
   })
+  
+  qty_before_adj          <- reactive({
+    input$store_id
+    sum(analysis_table()$store_quantity_adj, na.rm = TRUE)
+  })
+  
   qty_after           <- reactive({
     input$store_id
     sum(adjusted_quantities()$quantity_new, na.rm = TRUE) %>% round()
   })
+  
+  qty_after_adj           <- reactive({
+    input$store_id
+    sum(adjusted_quantities()$quantity_new_adj, na.rm = TRUE) %>% round()
+  })
+  
+  
+  
+  #---#
   assort_size_before  <- reactive({
     length(store_assortment())
   })
+  
   assort_size_after   <- reactive({
     assortment() %>% 
       filter(assort_status == "In") %>% 
       nrow()
   })
+  
   prodStores_before   <- reactive({
     assortment() %>% 
       summarise(sum(dist_stores, na.rm = TRUE)) %>% pull()
   })
+  
   prodStores_after    <- reactive({
     assortment() %>% 
       filter(assort_status == "In") %>% 
@@ -1472,7 +1495,7 @@ server <- function(input, output, session) {
     
     valueBox_thin(
       value 
-      , subtitle = "Difference After (Adjusted)"
+      , subtitle = "Sales Difference After (Adjusted)"
       #, icon = icon("money-bill")
       , width = 2
       , color = col_box_after
@@ -1492,12 +1515,27 @@ server <- function(input, output, session) {
   
   output$qty_afterVB <- renderValueBox({
     
-    pct_diff <- scales::label_percent(accuracy = 0.1)(qty_after()/qty_before()-1)
+    pct_diff <- scales::label_percent(accuracy = 0.01)(qty_after()/qty_before()-1)
     value =  paste0(scales::comma_format()(qty_after()),  " (", pct_diff, ")")
     
     valueBox_thin(
       value 
       , subtitle = "Quantity after"
+      #, icon = icon("diamond")
+      , width = 2
+      , color = col_box_after
+    )
+  })
+  
+  output$qty_adj_afterVB <- renderValueBox({
+    
+    pct_diff <- scales::label_percent(accuracy = 0.01)(qty_after_adj()/qty_before_adj()-1)
+    #value =  paste0(scales::comma_format()(qty_after()),  " (", pct_diff, ")")
+    value =  pct_diff
+    
+    valueBox_thin(
+      value 
+      , subtitle = "Quantity Difference After (Adjusted)"
       #, icon = icon("diamond")
       , width = 2
       , color = col_box_after
