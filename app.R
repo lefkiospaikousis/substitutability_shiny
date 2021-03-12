@@ -84,6 +84,9 @@ dict_col_names <-
   select(col_name, col_id) %>% 
   deframe()
 
+# the column order
+col_order <- get_the_col_order(names_in_order, dict_col_names)
+
 dict_description <- 
   dictionary %>% 
   select(full_description, col_id) %>% 
@@ -656,7 +659,7 @@ server <- function(input, output, session) {
       mutate(cross_status = if_else(Cross %in% store_assortment(), "In", "Out")) %>% 
       group_by(Target) %>% 
       summarise(pct_within = sum(SubRatio))
-    #browser()
+    
     initial_table <- 
       full_products() %>%
       mutate(Group  = input$store_id) %>% 
@@ -776,11 +779,13 @@ server <- function(input, output, session) {
         across(
           c(Sales_mnth_StrCent, Qty_mnth_StrCent), ~ if_else(is.infinite(.), NA_real_, .)
         )
-      ) %>% 
-      select(-Categ_Name) %>% 
-      select(Category, Group, Productid, everything() )
+      )
     
-    initial_table
+    # Take care of columnss and order before sending out
+    initial_table %>% 
+      select(-Categ_Name) %>% 
+      #select(Category, Group, Productid, everything() ) %>% 
+      relocate(all_of(col_order))
     
   })
   
@@ -948,16 +953,16 @@ server <- function(input, output, session) {
     req(analysis_table())
     
     input$pop_reorder
-    
+
     if(!is.null(input$pop_reorder)){
       hidden_cols <- setdiff(names(analysis_table()), input$pop_reorder)
       cols <- c(input$pop_reorder,hidden_cols)
-      
+
     } else {
-      
+
       cols <- names(analysis_table())
     }
-    
+
     cols
     
   })
