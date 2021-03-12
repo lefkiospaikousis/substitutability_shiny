@@ -167,6 +167,7 @@ vars_percent <- c("store_share", "store_share_new", "chain_share", "pct_within",
 
 vars_round_0 <- c("qty_loss", "qty_gain", "quantity_new", 
                   "exp_demand", "store_quantity", "chain_quantity"
+                  , "quantity_new_adj", "exp_demand_adj", "store_quantity_adj"
 )
 
 vars_round_2 <- c("Wt1","price_wtd" ,"price_uom", "ratio")
@@ -185,7 +186,9 @@ vars_update <- c("qty_loss", "qty_gain", "Action",
                  "exp_demand", "quantity_new", 
                  "store_share_new", "pct_within", "price_wtd"
                  ,"sales"
-                 , "sales_adjusted", "store_share_new_adj", "quantity_new_adj", "exp_demand_adj"
+                 , "sales_adjusted", "quantity_new_adj", "exp_demand_adj"
+                 # it is updated but will not show - see adjusted_quantities
+                 #, "store_share_new_adj" 
 )
 
 
@@ -366,7 +369,7 @@ body <- dashboardBody(
                   DTOutput("products_current_suggested")
                   , width = 6
               ),
-              box(title = "-WHAT'S A GOOD TABLE NAME to put here?-",
+              box(title = "-Status 9 investigation-",
                   DTOutput("status_9"),
                   width = 6
                   
@@ -730,7 +733,8 @@ server <- function(input, output, session) {
       ) %>%
       mutate(
         store_share = store_quantity / sum(store_quantity, na.rm = TRUE),
-        store_share_adj = store_quantity_adj / sum(store_quantity_adj, na.rm = TRUE),
+        # don;t need it after all
+        #store_share_adj = store_quantity_adj / sum(store_quantity_adj, na.rm = TRUE),
         chain_share = chain_quantity / sum(chain_quantity)
       ) %>%
       mutate(exp_demand = if_else(Listing_status == "No",
@@ -749,7 +753,7 @@ server <- function(input, output, session) {
         quantity_new = store_quantity,
         quantity_new_adj = store_quantity_adj,
         store_share_new = store_share,
-        store_share_new_adj = store_share_adj,
+        #store_share_new_adj = store_share_adj, #it is updated but will not show-see adjusted_quantities
         sales = quantity_new * price_wtd,
         sales_adjusted = store_quantity_adj * price_wtd
       ) %>% 
@@ -974,10 +978,6 @@ server <- function(input, output, session) {
     #browser()
     temp <-   
       subRatio() %>%
-      # mutate(
-      #   Target = factor(Target, levels = chain_products),
-      #   Cross  = factor(Cross, levels = chain_products)
-      # ) %>% 
       complete(Target = chain_products(), 
                Cross  = chain_products(), 
                fill = list(SubRatio =0)
@@ -1073,7 +1073,7 @@ server <- function(input, output, session) {
         , sales_adjusted = quantity_new_adj * price_wtd
       ) %>% 
       # remove what you don;t need
-      select(-qty_gain_adj, -qty_loss_adj) %>% 
+      select(-qty_gain_adj, -qty_loss_adj, -store_share_new_adj) %>% 
       {.}
     
     adjusted
