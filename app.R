@@ -184,7 +184,8 @@ vars_currency <- c("sales", "sales_adjusted") # Currency
 vars_update <- c("qty_loss", "qty_gain", "Action", 
                  "exp_demand", "quantity_new", 
                  "store_share_new", "pct_within", "price_wtd"
-                 ,"sales", "sales_adjusted"
+                 ,"sales"
+                 , "sales_adjusted", "store_share_new_adj", "quantity_new_adj", "exp_demand_adj"
 )
 
 
@@ -354,7 +355,7 @@ body <- dashboardBody(
                 , downloadButton("down_subratios", "Download")
                 , p("  ")
                 , DTOutput("subratios")
-                )
+            )
             
             
     ),
@@ -620,9 +621,11 @@ server <- function(input, output, session) {
         Productid,
         assort_status = if_else(rowid %in% selected_rows(), "In", "Out"),
         quantity      = store_quantity,
+        quantity_adj  = store_quantity_adj,
         new_product   = if_else(Productid %in% out_of_assortment(), TRUE, FALSE),
         dist_stores,
-        exp_demand
+        exp_demand,
+        exp_demand_adj
       )
     
   })
@@ -650,6 +653,11 @@ server <- function(input, output, session) {
     initial_table <- 
       full_products() %>%
       mutate(Group  = input$store_id) %>% 
+      # Bring the ratio
+      left_join(
+        select(monthly_ratios_filtered(), Productid, ratio)
+        ,by = "Productid"
+      ) %>% 
       left_join(
         acting_sub
         , by = "Productid"
@@ -672,10 +680,8 @@ server <- function(input, output, session) {
         )
         , by = "Productid"
       ) %>%
-      left_join(
-        select(monthly_ratios_filtered(), Productid, ratio)
-        ,by = "Productid"
-      ) %>% 
+      # the aaadjusted quantity by the ratio
+      mutate(store_quantity_adj = store_quantity / ratio) %>% 
       # from SEGMENTS
       left_join(
         select(chain_facts,
@@ -701,7 +707,9 @@ server <- function(input, output, session) {
       ) %>% 
       replace_na(
         list(
-          store_quantity = 0)
+          store_quantity = 0,
+          store_quantity_adj = 0
+          )
       ) %>%
       left_join(
         chain_quantity()
@@ -722,22 +730,28 @@ server <- function(input, output, session) {
       ) %>%
       mutate(
         store_share = store_quantity / sum(store_quantity, na.rm = TRUE),
+        store_share_adj = store_quantity_adj / sum(store_quantity_adj, na.rm = TRUE),
         chain_share = chain_quantity / sum(chain_quantity)
-        #, chain_share_adjusted = (chain_quantity/ratio) sum(chain_quantity/ratio)
       ) %>%
       mutate(exp_demand = if_else(Listing_status == "No",
                                   sum(store_quantity) / (1 - sum(chain_share[Listing_status == "No"]))*chain_share,
-                                  store_quantity
-      )) %>%
+                                  store_quantity),
+             exp_demand_adj = if_else(Listing_status == "No",
+                                  sum(store_quantity_adj) / (1 - sum(chain_share[Listing_status == "No"]))*chain_share,
+                                  store_quantity_adj)
+             
+             ) %>%
       
       # add the columns that will be updated
       mutate(
         qty_loss = 0,
         qty_gain = 0,
         quantity_new = store_quantity,
+        quantity_new_adj = store_quantity_adj,
         store_share_new = store_share,
+        store_share_new_adj = store_share_adj,
         sales = quantity_new * price_wtd,
-        sales_adjusted = quantity_new * price_wtd / ratio
+        sales_adjusted = store_quantity_adj * price_wtd
       ) %>% 
       left_join(
         categs_dim[c("Category", "Categ_Name")]
@@ -974,10 +988,12 @@ server <- function(input, output, session) {
       left_join(
         select(assortment(),
                Productid,
-               target_status   = assort_status,
-               target_quantity = quantity,
-               is_target_new   = new_product,
-               exp_demand
+               target_status       = assort_status,
+               target_quantity     = quantity,
+               target_quantity_adj = quantity_adj,
+               is_target_new       = new_product,
+               exp_demand,
+               exp_demand_adj
         )
         , by = c("Target" = "Productid")
       ) %>%
@@ -985,23 +1001,20 @@ server <- function(input, output, session) {
       left_join(
         select(assortment(),
                Productid,
-               cross_status   = assort_status,
-               cross_quantity = quantity
+               cross_status       = assort_status,
+               cross_quantity     = quantity,
+               cross_quantity_adj = quantity_adj
         )
         , by = c("Cross" = "Productid")
       ) %>%
       mutate(
-        cross_gain = if_else(
-          target_status == "Out",
-          target_quantity * SubRatio,
-          0
-        ),
+        cross_gain = if_else(target_status == "Out", target_quantity * SubRatio, 0),
+        cross_gain_adj = if_else(target_status == "Out", target_quantity_adj * SubRatio, 0),
         # cross products loses only if the target is NEW and enterss (In) the assortment
         cross_loss = if_else(
-          is_target_new & target_status == "In",
-          exp_demand * SubRatio,
-          0
-        )
+          is_target_new & target_status == "In",exp_demand * SubRatio, 0),
+        cross_loss_adj = if_else(
+          is_target_new & target_status == "In",exp_demand_adj * SubRatio, 0)
       )
     
     # allocation of sales within
@@ -1016,13 +1029,17 @@ server <- function(input, output, session) {
       group_by(Cross) %>%
       summarise(
         qty_loss = sum(cross_loss),
-        qty_gain = sum(cross_gain)
+        qty_loss_adj  = sum(cross_loss_adj),
+        qty_gain = sum(cross_gain),
+        qty_gain_adj = sum(cross_gain_adj),
+        
       ) %>%
       left_join(
         select(assortment(),
                Cross  = Productid,
                Action = assort_status,
-               exp_demand
+               exp_demand,
+               exp_demand_adj
         )
         , by = "Cross"
       ) %>%
@@ -1032,12 +1049,11 @@ server <- function(input, output, session) {
         , by = c("Cross" = "Target")
       ) %>% 
       mutate(
-        quantity_new = if_else(
-          Action == "In",
-          exp_demand - qty_loss + qty_gain,
-          0
-        )
-      ) %>%
+        quantity_new = if_else(Action == "In",
+                               exp_demand - qty_loss + qty_gain, 0),
+        quantity_new_adj = if_else(Action == "In",
+                                   exp_demand_adj - qty_loss_adj + qty_gain_adj, 0),
+      ) %>% 
       left_join(
         select(chain_facts(),
                Productid,
@@ -1045,18 +1061,19 @@ server <- function(input, output, session) {
         ),
         by = c("Cross" = "Productid")
       ) %>%
-      # bring the ratio to calculate the sales_adjusted
-      left_join(
-        select(monthly_ratios_filtered(), Productid, ratio)
-        , by = c("Cross" = "Productid")
-      ) %>% 
+      # # bring the ratio to calculate the sales_adjusted
+      # left_join(
+      #   select(monthly_ratios_filtered(), Productid, ratio)
+      #   , by = c("Cross" = "Productid")
+      # ) %>% 
       mutate(
-        store_share_new = quantity_new / sum(quantity_new)
+        store_share_new = quantity_new / sum(quantity_new),
+        store_share_new_adj = quantity_new_adj / sum(quantity_new_adj)
         ,sales = quantity_new * price_wtd
-        , sales_adjusted = quantity_new * price_wtd /ratio
+        , sales_adjusted = quantity_new_adj * price_wtd
       ) %>% 
       # remove what you don;t need
-      select(-ratio) %>% 
+      select(-qty_gain_adj, -qty_loss_adj) %>% 
       {.}
     
     adjusted
@@ -1249,7 +1266,6 @@ server <- function(input, output, session) {
   output$table_totals <- renderTable(table_totals())
   
   # output$add_menu <- renderUI({
-  #   #browser()
   #   if(input$sideMenu == "inout"){
   #     list(
   #       #h3("Select columns"),
@@ -1630,7 +1646,7 @@ server <- function(input, output, session) {
   observeEvent(facts_cat(), {
     
     choices <- unique(facts_cat()$Store_col)
-    updateSelectInput(session, "store_level", choices = choices)
+    updateSelectInput(session, "store_level", choices = choices, selected = "Planogram")
   })
   
   facts_st_lvl     <- reactive({
