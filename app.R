@@ -682,7 +682,7 @@ server <- function(input, output, session) {
                first_date,
                last_date,
                pct_promo_sales,
-               dist_stores,
+               #dist_stores,
                store_quantity = total_quantity,
                Facings,
                Centimeters,
@@ -703,6 +703,7 @@ server <- function(input, output, session) {
                price_uom,
                ProductName,
                Wt1,
+               dist_stores,#the chain dist_stores
                Facings_chain = Facings,
                RFM_555_chain = RFM_555, 
                STATUS,
