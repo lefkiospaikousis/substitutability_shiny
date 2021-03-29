@@ -178,7 +178,7 @@ col_specs_monthly_ratios <-
     ratio = col_double(),
     Group = col_character(),
     Level = col_double(),
-    Level_Code = col_double()
+    Level_Code = col_character()
   )
 
 col_specs_status_9 <- 
@@ -190,4 +190,12 @@ col_specs_status_9 <-
     Level = col_double(),
     STATUS = col_character(),
     RFM_POSITION = col_double()
+  )
+
+col_specs_distinct_stores <- 
+  readr::cols(
+    Barcode = col_character(),
+    suggested_distinct_stores_primary = col_double(),
+    distinct_stores_primary = col_double(),
+    Category = col_character()
   )

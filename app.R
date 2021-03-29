@@ -65,8 +65,15 @@ status_9_check <-
          Status = STATUS
   ) 
 
+distinct_stores <-  read_csv("Data/distinct_stores.csv", col_types = col_specs_distinct_stores)
 
-
+distinct_stores <- 
+  distinct_stores %>% 
+  rename(
+    Productid = Barcode,
+    dist_stores_sgstd = suggested_distinct_stores_primary,
+    dist_stores = distinct_stores_primary
+  )
 # fix the damn dates
 # product_facts_temp <- 
 # product_facts_temp %>% 
@@ -703,13 +710,17 @@ server <- function(input, output, session) {
                price_uom,
                ProductName,
                Wt1,
-               dist_stores,#the chain dist_stores
+               #dist_stores,#the chain dist_stores
                Facings_chain = Facings,
                RFM_555_chain = RFM_555, 
                STATUS,
                Active_months
         )
         , by = "Productid"
+      ) %>% 
+      left_join(
+        distinct_stores,
+        by = c("Productid", "Category")
       ) %>% 
       # Primary and Secondary Products
       left_join(
