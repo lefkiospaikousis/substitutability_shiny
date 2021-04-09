@@ -10,10 +10,13 @@ vars_percent <- c("store_share", "store_share_new", "chain_share", "pct_within",
                   "RFM_555", "RFM_555_chain", "penetration","pct_promo_sales"
 )
 
-vars_round_0 <- c("sales_loss", "sales_gain", "quantity_new", 
-                  "exp_demand", "store_quantity", "chain_quantity"
-                  , "quantity_new_adj", "exp_demand_adj", "c"
+vars_round_0 <- c("sales_loss", "sales_gain", 
+                  "exp_demand", "exp_demand_adj"
 )
+                  
+#                   "store_quantity", "chain_quantity", "quantity_new"
+#                   , "quantity_new_adj", "store_quantity_adj"
+# )
 
 vars_round_2 <- c("Wt1","price_wtd" ,"price_uom", "ratio")
 
@@ -28,10 +31,12 @@ vars_currency <- c("sales", "sales_adjusted") # Currency
 # price_wtd to subset in the updting the DT
 # TODO FIND out why!!
 vars_update <- c("sales_loss", "sales_gain", "Action", 
-                 "exp_demand", "quantity_new", 
+                 "exp_demand",  
                  "store_share_new", "pct_within", "price_wtd"
                  ,"sales"
-                 , "sales_adjusted", "quantity_new_adj", "exp_demand_adj"
+                 , "sales_adjusted", "exp_demand_adj"
+                 # removed temporarily
+                 # "quantity_new_adj","quantity_new",
                  # it is updated but will not show - see adjusted_quantities
                  #, "store_share_new_adj" 
 )

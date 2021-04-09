@@ -617,7 +617,7 @@ server <- function(input, output, session) {
                last_date,
                pct_promo_sales,
                #dist_stores,
-               store_quantity = total_quantity,
+               #store_quantity = total_quantity,
                store_sales = total_sales,
                Facings,
                Centimeters,
@@ -661,8 +661,8 @@ server <- function(input, output, session) {
     initial_table %>% 
       replace_na(
         list(
-          store_quantity = 0,
-          store_quantity_adj = 0,
+          #store_quantity = 0,
+          #store_quantity_adj = 0,
           store_sales = 0,
           store_sales_adj = 0
           )
@@ -729,8 +729,8 @@ server <- function(input, output, session) {
         sales_gain = 0,
         
         
-        sales_new = store_sales,
-        sales_new_adj = store_sales_adj,
+        #sales_new = store_sales,
+        #sales_new_adj = store_sales_adj,
         
         
         store_share_new = store_share,
@@ -738,8 +738,8 @@ server <- function(input, output, session) {
         sales = store_sales, #quantity_new * price_wtd,
         sales_adjusted = store_sales_adj, #store_quantity_adj * price_wtd
         
-        quantity_new = sales_new / price_wtd,
-        quantity_new_adj = sales_new_adj / price_wtd,
+        #quantity_new = sales_new / price_wtd,
+        #quantity_new_adj = sales_new_adj / price_wtd,
       ) %>% 
       left_join(
         categs_dim[c("Category", "Categ_Name")]
@@ -749,7 +749,8 @@ server <- function(input, output, session) {
       #  New Columns
       mutate(
         "Sales_mnth_StrCent"  = sales/dist_stores/Active_months/Centimeters,
-        "Qty_mnth_StrCent"    = store_quantity/dist_stores/Active_months/Centimeters
+        #"Qty_mnth_StrCent"    = store_quantity/dist_stores/Active_months/Centimeters,
+        "Qty_mnth_StrCent"    = (sales/price_wtd)/dist_stores/Active_months/Centimeters
       ) %>% 
       #Sometimes Centimeters is 0. Division by zero results in Inf
       mutate(
@@ -978,7 +979,7 @@ server <- function(input, output, session) {
                # target_quantity     = quantity,
                # target_quantity_adj = quantity_adj,
                target_sales        = sales,
-               target_sales_aj     = sales_adj,
+               target_sales_adj     = sales_adj,
                is_target_new       = new_product,
                exp_demand,
                exp_demand_adj
@@ -1055,10 +1056,10 @@ server <- function(input, output, session) {
         sales_new_adj = if_else(Action == "In",
                                    exp_demand_adj - sales_loss_adj + sales_gain_adj, 0),
       ) %>% 
-      mutate(
-        quantity_new = sales_new / price_wtd,
-        quantity_new_adj = sales_new_adj / price_wtd
-      ) %>% 
+      # mutate(
+      #   quantity_new = sales_new / price_wtd,
+      #   quantity_new_adj = sales_new_adj / price_wtd
+      # ) %>% 
       left_join(
         select(chain_facts(),
                Productid,
@@ -1132,7 +1133,7 @@ server <- function(input, output, session) {
     
     req(analysis_table())
     print("rendering analysis_table")
-    
+    #browser()
     # sort everything according the col order of thhe analysis table
     tbl_names <- names(analysis_table())
     
