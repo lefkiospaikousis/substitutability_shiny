@@ -352,6 +352,8 @@ body <- dashboardBody(
               column(12
                      , box(
                        textOutput("data_period"),
+                       #textOutput("sales_before_adj"),
+                       #textOutput("sales_after_adj"),
                        dataTableOutput("analysis_table")
                        #,verbatimTextOutput("test")
                        , width = NULL
@@ -683,7 +685,7 @@ server <- function(input, output, session) {
         select(store_product_facts(),
                Productid,
                # price_seg,
-               # price_wtd,
+               price_wtd,
                # price_uom,
                penetration,
                first_date,
@@ -705,7 +707,7 @@ server <- function(input, output, session) {
                Category,
                #storecode, only IKI here.. 
                Productid,
-               price_wtd,
+               #price_wtd,
                price_seg,
                price_uom,
                ProductName,
@@ -1414,6 +1416,10 @@ server <- function(input, output, session) {
     
   })
   
+  output$sales_before_adj <- renderText(
+    paste0("Sales before adjusted: ", sales_before_adj())
+  )
+  
   sales_after         <- reactive({
     input$store_id
     adjusted_quantities() %>% 
@@ -1429,6 +1435,11 @@ server <- function(input, output, session) {
         sales = sum(sales_adjusted, na.rm = TRUE)
       ) %>% pull(sales)
   })
+  
+  output$sales_after_adj <- renderText(
+    
+    paste0("Sales after adjusted: ", sales_after_adj())
+  )
   
   #-----#
   qty_before          <- reactive({
