@@ -53,8 +53,10 @@ valueBox_thin <- function(value, subtitle, icon = NULL, color = "aqua", width = 
 #' If not, then the app fails gracefully :)
 #' 
 get_dictionary_names <- function(dict_names, var_names){
-  
+  #browser()
   col_names <- purrr::keep(.x = dict_names, .p = ~ .x %in% var_names) 
+  
+  #setdiff(var_names, dict_names)
   
   if(length(col_names) == length(var_names)){
     return(col_names) 

@@ -243,7 +243,7 @@ body <- dashboardBody(
             
             ,fluidRow(
               column(10,
-                     VBs_before
+                     #VBs_before
               )
               
             ),
@@ -252,7 +252,7 @@ body <- dashboardBody(
               column(10,
                      conditionalPanel(
                        condition = "input.store_level == 'Planogram'",
-                       VBs_after
+                       #VBs_after
                      )
                      
               )
@@ -528,6 +528,17 @@ server <- function(input, output, session) {
       summarise(chain_quantity = sum(total_quantity))
   })
   
+  chain_sales      <- reactive({
+    
+    req(input$category)
+    
+    chain_facts_temp %>%
+      filter(Category == input$category) %>% 
+      group_by(Productid) %>%
+      summarise(chain_sales = sum(total_sales))
+  })
+  
+  
   selected_rows       <- reactive({
     
     req(analysis_table())
@@ -548,8 +559,13 @@ server <- function(input, output, session) {
       transmute(
         Productid,
         assort_status = if_else(rowid %in% selected_rows(), "In", "Out"),
-        quantity      = store_quantity,
-        quantity_adj  = store_quantity_adj,
+        #quantity      = store_quantity,
+        #quantity_adj  = store_quantity_adj,
+        
+        sales = store_sales,
+        sales_adj = store_sales_adj,
+        
+        
         new_product   = if_else(Productid %in% out_of_assortment(), TRUE, FALSE),
         dist_stores,
         exp_demand,
@@ -577,7 +593,7 @@ server <- function(input, output, session) {
       mutate(cross_status = if_else(Cross %in% store_assortment(), "In", "Out")) %>% 
       group_by(Target) %>% 
       summarise(pct_within = sum(SubRatio))
-    
+    #browser()
     initial_table <- 
       full_products() %>%
       mutate(Group  = input$store_id) %>% 
@@ -602,6 +618,7 @@ server <- function(input, output, session) {
                pct_promo_sales,
                #dist_stores,
                store_quantity = total_quantity,
+               store_sales = total_sales,
                Facings,
                Centimeters,
                RFM_555
@@ -609,7 +626,8 @@ server <- function(input, output, session) {
         , by = "Productid"
       ) %>%
       # the aaadjusted quantity by the ratio
-      mutate(store_quantity_adj = store_quantity / ratio) %>% 
+      #mutate(store_quantity_adj = store_quantity / ratio) %>% 
+      mutate(store_sales_adj =store_sales / ratio) %>% 
       # from SEGMENTS
       left_join(
         select(chain_facts,
@@ -637,15 +655,24 @@ server <- function(input, output, session) {
       left_join(
         product_sub_table
         , by = c("Productid" = "Target")
-      ) %>% 
+      ) 
+    
+    initial_table <- 
+    initial_table %>% 
       replace_na(
         list(
           store_quantity = 0,
-          store_quantity_adj = 0
+          store_quantity_adj = 0,
+          store_sales = 0,
+          store_sales_adj = 0
           )
       ) %>%
+      # left_join(
+      #   chain_quantity()
+      #   , by = "Productid"
+      # ) %>%
       left_join(
-        chain_quantity()
+        chain_sales()
         , by = "Productid"
       ) %>%
       # bring the intial `pct_within`. This will be updated
@@ -662,30 +689,57 @@ server <- function(input, output, session) {
         Listing_status = if_else(Productid %in% store_assortment(), "Yes", "No")
       ) %>%
       mutate(
-        store_share = store_quantity / sum(store_quantity, na.rm = TRUE),
+        # store_share = store_quantity / sum(store_quantity, na.rm = TRUE),
+        # # don;t need it after all
+        # #store_share_adj = store_quantity_adj / sum(store_quantity_adj, na.rm = TRUE),
+        # chain_share = chain_quantity / sum(chain_quantity)
+        
+        store_share = store_sales / sum(store_sales, na.rm = TRUE),
         # don;t need it after all
         #store_share_adj = store_quantity_adj / sum(store_quantity_adj, na.rm = TRUE),
-        chain_share = chain_quantity / sum(chain_quantity)
+        chain_share = chain_sales / sum(chain_sales)
+        
       ) %>%
-      mutate(exp_demand = if_else(Listing_status == "No",
-                                  sum(store_quantity) / (1 - sum(chain_share[Listing_status == "No"]))*chain_share,
-                                  store_quantity),
-             exp_demand_adj = if_else(Listing_status == "No",
-                                  sum(store_quantity_adj) / (1 - sum(chain_share[Listing_status == "No"]))*chain_share,
-                                  store_quantity_adj)
-             
-             ) %>%
+      # mutate(exp_demand = if_else(Listing_status == "No",
+      #                             sum(store_quantity) / (1 - sum(chain_share[Listing_status == "No"]))*chain_share,
+      #                             store_quantity),
+      #        exp_demand_adj = if_else(Listing_status == "No",
+      #                             sum(store_quantity_adj) / (1 - sum(chain_share[Listing_status == "No"]))*chain_share,
+      #                             store_quantity_adj)
+      #        
+      #        ) %>%
       
+    mutate(exp_demand = if_else(Listing_status == "No",
+                                sum(store_sales) / (1 - sum(chain_share[Listing_status == "No"]))*chain_share,
+                                store_sales),
+           exp_demand_adj = if_else(Listing_status == "No",
+                                sum(store_sales_adj) / (1 - sum(chain_share[Listing_status == "No"]))*chain_share,
+                                store_sales_adj)
+
+           ) %>%
+    
       # add the columns that will be updated
       mutate(
-        qty_loss = 0,
-        qty_gain = 0,
-        quantity_new = store_quantity,
-        quantity_new_adj = store_quantity_adj,
+        #qty_loss = 0,
+        #qty_gain = 0,
+        #quantity_new = store_quantity,
+        #quantity_new_adj = store_quantity_adj,
+        
+        sales_loss = 0,
+        sales_gain = 0,
+        
+        
+        sales_new = store_sales,
+        sales_new_adj = store_sales_adj,
+        
+        
         store_share_new = store_share,
         #store_share_new_adj = store_share_adj, #it is updated but will not show-see adjusted_quantities
-        sales = quantity_new * price_wtd,
-        sales_adjusted = store_quantity_adj * price_wtd
+        sales = store_sales, #quantity_new * price_wtd,
+        sales_adjusted = store_sales_adj, #store_quantity_adj * price_wtd
+        
+        quantity_new = sales_new / price_wtd,
+        quantity_new_adj = sales_new_adj / price_wtd,
       ) %>% 
       left_join(
         categs_dim[c("Category", "Categ_Name")]
@@ -921,8 +975,10 @@ server <- function(input, output, session) {
         select(assortment(),
                Productid,
                target_status       = assort_status,
-               target_quantity     = quantity,
-               target_quantity_adj = quantity_adj,
+               # target_quantity     = quantity,
+               # target_quantity_adj = quantity_adj,
+               target_sales        = sales,
+               target_sales_aj     = sales_adj,
                is_target_new       = new_product,
                exp_demand,
                exp_demand_adj
@@ -934,14 +990,16 @@ server <- function(input, output, session) {
         select(assortment(),
                Productid,
                cross_status       = assort_status,
-               cross_quantity     = quantity,
-               cross_quantity_adj = quantity_adj
+               # cross_quantity     = quantity,
+               # cross_quantity_adj = quantity_adj
+               cross_sales        = sales,
+               cross_sales_adj    = sales_adj,
         )
         , by = c("Cross" = "Productid")
       ) %>%
       mutate(
-        cross_gain = if_else(target_status == "Out", target_quantity * SubRatio, 0),
-        cross_gain_adj = if_else(target_status == "Out", target_quantity_adj * SubRatio, 0),
+        cross_gain = if_else(target_status == "Out", target_sales * SubRatio, 0),
+        cross_gain_adj = if_else(target_status == "Out", target_sales_adj * SubRatio, 0),
         # cross products loses only if the target is NEW and enterss (In) the assortment
         cross_loss = if_else(
           is_target_new & target_status == "In",exp_demand * SubRatio, 0),
@@ -960,10 +1018,15 @@ server <- function(input, output, session) {
       # AGGREGATE NOW
       group_by(Cross) %>%
       summarise(
-        qty_loss = sum(cross_loss),
-        qty_loss_adj  = sum(cross_loss_adj),
-        qty_gain = sum(cross_gain),
-        qty_gain_adj = sum(cross_gain_adj),
+        # qty_loss = sum(cross_loss),
+        # qty_loss_adj  = sum(cross_loss_adj),
+        # qty_gain = sum(cross_gain),
+        # qty_gain_adj = sum(cross_gain_adj),
+        
+        sales_loss = sum(cross_loss),
+        sales_loss_adj  = sum(cross_loss_adj),
+        sales_gain = sum(cross_gain),
+        sales_gain_adj = sum(cross_gain_adj),
         
       ) %>%
       left_join(
@@ -980,11 +1043,21 @@ server <- function(input, output, session) {
         pct_within
         , by = c("Cross" = "Target")
       ) %>% 
+      # mutate(
+      #   quantity_new = if_else(Action == "In",
+      #                          exp_demand - qty_loss + qty_gain, 0),
+      #   quantity_new_adj = if_else(Action == "In",
+      #                              exp_demand_adj - qty_loss_adj + qty_gain_adj, 0),
+      # ) %>% 
       mutate(
-        quantity_new = if_else(Action == "In",
-                               exp_demand - qty_loss + qty_gain, 0),
-        quantity_new_adj = if_else(Action == "In",
-                                   exp_demand_adj - qty_loss_adj + qty_gain_adj, 0),
+        sales_new = if_else(Action == "In",
+                               exp_demand - sales_loss + sales_gain, 0),
+        sales_new_adj = if_else(Action == "In",
+                                   exp_demand_adj - sales_loss_adj + sales_gain_adj, 0),
+      ) %>% 
+      mutate(
+        quantity_new = sales_new / price_wtd,
+        quantity_new_adj = sales_new_adj / price_wtd
       ) %>% 
       left_join(
         select(chain_facts(),
@@ -999,13 +1072,17 @@ server <- function(input, output, session) {
       #   , by = c("Cross" = "Productid")
       # ) %>% 
       mutate(
-        store_share_new = quantity_new / sum(quantity_new),
-        store_share_new_adj = quantity_new_adj / sum(quantity_new_adj)
-        ,sales = quantity_new * price_wtd
-        , sales_adjusted = quantity_new_adj * price_wtd
+        # store_share_new = quantity_new / sum(quantity_new),
+        # store_share_new_adj = quantity_new_adj / sum(quantity_new_adj)
+        # ,sales = quantity_new * price_wtd
+        # , sales_adjusted = quantity_new_adj * price_wtd
+        store_share_new = sales_new / sum(sales_new),
+        store_share_new_adj = sales_new_adj / sum(sales_new_adj)
+        ,sales = sales_new
+        , sales_adjusted = sales_new_adj
       ) %>% 
       # remove what you don;t need
-      select(-qty_gain_adj, -qty_loss_adj, -store_share_new_adj) %>% 
+      select(-sales_gain_adj, -sales_loss_adj, -store_share_new_adj) %>% 
       {.}
     
     adjusted
@@ -1018,11 +1095,11 @@ server <- function(input, output, session) {
       summarise_at(
         vars(
           #exp_demand, 
-          qty_loss, qty_gain
+          sales_loss, sales_gain
           #, quantity_new, sales
         ), sum) %>% 
-      rename("Qty Lost" = qty_loss,
-             "Qty Gained" = qty_gain)
+      rename("Sales Lost" = sales_loss,
+             "Sales Gained" = sales_gain)
     
   })
   
@@ -1351,26 +1428,26 @@ server <- function(input, output, session) {
   )
   
   #-----#
-  qty_before          <- reactive({
-    input$store_id
-    sum(store_product_facts()$total_quantity, na.rm = TRUE)
-  })
-  
-  qty_before_adj          <- reactive({
-    input$store_id
-    sum(analysis_table()$store_quantity_adj, na.rm = TRUE)
-  })
-  
-  qty_after           <- reactive({
-    input$store_id
-    sum(adjusted_quantities()$quantity_new, na.rm = TRUE) %>% round()
-  })
-  
-  qty_after_adj           <- reactive({
-    input$store_id
-    sum(adjusted_quantities()$quantity_new_adj, na.rm = TRUE) %>% round()
-  })
-  
+  # qty_before          <- reactive({
+  #   input$store_id
+  #   sum(store_product_facts()$total_quantity, na.rm = TRUE)
+  # })
+  # 
+  # qty_before_adj          <- reactive({
+  #   input$store_id
+  #   sum(analysis_table()$store_quantity_adj, na.rm = TRUE)
+  # })
+  # 
+  # qty_after           <- reactive({
+  #   input$store_id
+  #   sum(adjusted_quantities()$quantity_new, na.rm = TRUE) %>% round()
+  # })
+  # 
+  # qty_after_adj           <- reactive({
+  #   input$store_id
+  #   sum(adjusted_quantities()$quantity_new_adj, na.rm = TRUE) %>% round()
+  # })
+  # 
   
   
   #---#

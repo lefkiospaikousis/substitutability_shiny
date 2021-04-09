@@ -10,9 +10,9 @@ vars_percent <- c("store_share", "store_share_new", "chain_share", "pct_within",
                   "RFM_555", "RFM_555_chain", "penetration","pct_promo_sales"
 )
 
-vars_round_0 <- c("qty_loss", "qty_gain", "quantity_new", 
+vars_round_0 <- c("sales_loss", "sales_gain", "quantity_new", 
                   "exp_demand", "store_quantity", "chain_quantity"
-                  , "quantity_new_adj", "exp_demand_adj", "store_quantity_adj"
+                  , "quantity_new_adj", "exp_demand_adj", "c"
 )
 
 vars_round_2 <- c("Wt1","price_wtd" ,"price_uom", "ratio")
@@ -27,7 +27,7 @@ vars_currency <- c("sales", "sales_adjusted") # Currency
 # the price_wtd needs to be here. If not the code breaks. can't undersstand why
 # price_wtd to subset in the updting the DT
 # TODO FIND out why!!
-vars_update <- c("qty_loss", "qty_gain", "Action", 
+vars_update <- c("sales_loss", "sales_gain", "Action", 
                  "exp_demand", "quantity_new", 
                  "store_share_new", "pct_within", "price_wtd"
                  ,"sales"
@@ -62,14 +62,14 @@ VBs_before <-
   
   tagList(
     
-    map(before_VBs, ~ shinydashboard::valueBoxOutput(., width = width_VB))
+    purrr::map(before_VBs, ~ shinydashboard::valueBoxOutput(., width = width_VB))
   )
 
 VBs_after <- 
   
   tagList(
     
-    map(after_VBs, ~ shinydashboard::valueBoxOutput(., width = width_VB))
+    purrr::map(after_VBs, ~ shinydashboard::valueBoxOutput(., width = width_VB))
   )
 
 # Timeout -----------------------------------------------------------------
