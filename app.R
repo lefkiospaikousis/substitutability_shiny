@@ -188,7 +188,7 @@ sidebar <- dashboardSidebar(
               , menuItem("Sub Ratios", tabName = "subratios", icon = icon("percent"))
               , menuItem("Analytics", tabName = "analytics", icon = icon("chart-line"))
               , menuItem("Planograms", tabName = "planograms", icon = icon("grip-lines"))
-              , menuItem("Data Dictionay", tabName = "dictionary", icon = icon("book"))
+              , menuItem("Data Dictionary", tabName = "dictionary", icon = icon("book"))
               , br()
               #h3("Select columns"),
               ,hr(style ="colour:white" )
@@ -244,6 +244,7 @@ body <- dashboardBody(
             ,fluidRow(
               column(10,
                      #VBs_before
+                     tableOutput("table_totals")
               )
               
             ),
@@ -587,13 +588,28 @@ server <- function(input, output, session) {
     product_sub_table <- product_sub_table()
     acting_sub        <- acting_sub()
     
+    chain_sales <- 
+      chain_sales() %>% 
+      left_join(
+        monthly_ratios %>% 
+          filter(Group == "Iki", Category ==input$category) %>% 
+          select(Productid, ratio )
+      ) %>% 
+      transmute(
+        Productid,
+        chain_sales,
+        chain_sales_adj =  chain_sales / ratio
+      ) 
+    
+    
+    
     # initial pct_within
     pct_within <- 
       subRatio() %>% 
       mutate(cross_status = if_else(Cross %in% store_assortment(), "In", "Out")) %>% 
       group_by(Target) %>% 
       summarise(pct_within = sum(SubRatio))
-    #browser()
+    
     initial_table <- 
       full_products() %>%
       mutate(Group  = input$store_id) %>% 
@@ -658,7 +674,7 @@ server <- function(input, output, session) {
       ) 
     
     initial_table <- 
-    initial_table %>% 
+      initial_table %>% 
       replace_na(
         list(
           #store_quantity = 0,
@@ -672,7 +688,8 @@ server <- function(input, output, session) {
       #   , by = "Productid"
       # ) %>%
       left_join(
-        chain_sales()
+        #chain_sales()
+        chain_sales
         , by = "Productid"
       ) %>%
       # bring the intial `pct_within`. This will be updated
@@ -697,7 +714,7 @@ server <- function(input, output, session) {
         store_share = store_sales / sum(store_sales, na.rm = TRUE),
         # don;t need it after all
         #store_share_adj = store_quantity_adj / sum(store_quantity_adj, na.rm = TRUE),
-        chain_share = chain_sales / sum(chain_sales)
+        chain_share = chain_sales_adj / sum(chain_sales_adj)
         
       ) %>%
       # mutate(exp_demand = if_else(Listing_status == "No",
@@ -766,6 +783,7 @@ server <- function(input, output, session) {
       relocate(all_of(col_order))
     
   })
+  
   
   # Analytics ----
   
@@ -1092,15 +1110,20 @@ server <- function(input, output, session) {
   
   table_totals        <- reactive({
     
+    req(adjusted_quantities())
+    #browser()
     adjusted_quantities() %>% 
-      summarise_at(
-        vars(
-          #exp_demand, 
+      filter(Action == "In") %>% 
+      summarise(
+        N_prods = n(),
+        across(
+          c(exp_demand, exp_demand_adj, 
+          sales,sales_adjusted,
           sales_loss, sales_gain
           #, quantity_new, sales
-        ), sum) %>% 
-      rename("Sales Lost" = sales_loss,
-             "Sales Gained" = sales_gain)
+        ), sum)
+        
+      )
     
   })
   

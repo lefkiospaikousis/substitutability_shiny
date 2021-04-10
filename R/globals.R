@@ -10,9 +10,11 @@ vars_percent <- c("store_share", "store_share_new", "chain_share", "pct_within",
                   "RFM_555", "RFM_555_chain", "penetration","pct_promo_sales"
 )
 
-vars_round_0 <- c("sales_loss", "sales_gain", 
-                  "exp_demand", "exp_demand_adj"
-)
+vars_round_0 <- c("dist_stores")
+  
+#   c("sales_loss", "sales_gain", 
+#                   "exp_demand", "exp_demand_adj"
+# )
                   
 #                   "store_quantity", "chain_quantity", "quantity_new"
 #                   , "quantity_new_adj", "store_quantity_adj"
@@ -24,7 +26,10 @@ vars_round_3 <- c("Qty_mnth_StrCent")
 
 vars_curr_rnd3 <- c("Sales_mnth_StrCent") # Currency and round to 3
 
-vars_currency <- c("sales", "sales_adjusted") # Currency
+vars_currency <- c("sales", "sales_adjusted", "chain_sales", "chain_sales_adj",
+                   "sales_loss", "sales_gain", 
+                   "exp_demand", "exp_demand_adj"
+                   ) # Currency
 
 # These columns are updated on users' click
 # the price_wtd needs to be here. If not the code breaks. can't undersstand why
