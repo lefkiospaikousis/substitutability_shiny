@@ -7,6 +7,15 @@ recreate_analysis_table <- function(initial_data,
                                     store_level
                                     ){
 
+  #browser()
+  if(!all(vars_update %in% names(initial_data))){
+    stop(glue::glue(
+      "Not all vars_update in the initial table!
+       Check out: {paste(setdiff(vars_update, names(initial_data)), collapse = ',')}"
+      )
+    )
+  }
+  
   temp <- 
     initial_data %>%
     

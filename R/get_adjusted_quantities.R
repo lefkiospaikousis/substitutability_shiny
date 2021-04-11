@@ -72,7 +72,7 @@ get_adjusted_quantities <- function(
       sales_loss = sum(cross_loss),
       sales_loss_adj  = sum(cross_loss_adj),
       sales_gain = sum(cross_gain),
-      sales_gain_adj = sum(cross_gain_adj),
+      sales_gain_adj = sum(cross_gain_adj)
       
     ) %>%
     left_join(
@@ -118,17 +118,21 @@ get_adjusted_quantities <- function(
     #   , by = c("Cross" = "Productid")
     # ) %>% 
     mutate(
+      qty_loss_adj = sales_loss_adj/ price_wtd,
+      qty_gain_adj = sales_gain_adj/ price_wtd,
       # store_share_new = quantity_new / sum(quantity_new),
       # store_share_new_adj = quantity_new_adj / sum(quantity_new_adj)
       # ,sales = quantity_new * price_wtd
       # , sales_adjusted = quantity_new_adj * price_wtd
       store_share_new = sales_new / sum(sales_new),
       store_share_new_adj = sales_new_adj / sum(sales_new_adj)
-      ,sales = sales_new
+      , sales = sales_new
       , sales_adjusted = sales_new_adj
+      , quantity = sales / price_wtd,
+      , quantity_adj = sales_adjusted / price_wtd
     ) %>% 
     # remove what you don;t need
-    select(-sales_gain_adj, -sales_loss_adj, -store_share_new_adj) %>% 
+    select(-sales_gain, -sales_loss, -store_share_new_adj) %>% 
     #select(-store_share_new_adj) %>% 
     {.}
   

@@ -1,4 +1,4 @@
-#' This script  contains globa values and definitions to be used inside the app
+#' This script  contains global values and definitions to be used inside the app
 #' 
 #' 
 
@@ -10,7 +10,10 @@ vars_percent <- c("store_share", "store_share_new", "chain_share", "pct_within",
                   "RFM_555", "RFM_555_chain", "penetration","pct_promo_sales"
 )
 
-vars_round_0 <- c("dist_stores")
+vars_round_0 <- c("dist_stores",
+                  "qty_loss_adj", "qty_gain_adj",
+                  "quantity_adj","quantity"
+                  )
   
 #   c("sales_loss", "sales_gain", 
 #                   "exp_demand", "exp_demand_adj"
@@ -27,21 +30,23 @@ vars_round_3 <- c("Qty_mnth_StrCent")
 vars_curr_rnd3 <- c("Sales_mnth_StrCent") # Currency and round to 3
 
 vars_currency <- c("sales", "sales_adjusted", "chain_sales", "chain_sales_adj",
-                   "sales_loss", "sales_gain", 
-                   "exp_demand", "exp_demand_adj"
+                   "sales_loss_adj", "sales_gain_adj", 
+                   "exp_demand", "exp_demand_adj",
+                   "store_sales", "store_sales_adj"
                    ) # Currency
 
 # These columns are updated on users' click
 # the price_wtd needs to be here. If not the code breaks. can't undersstand why
 # price_wtd to subset in the updting the DT
 # TODO FIND out why!!
-vars_update <- c("sales_loss", "sales_gain", "Action", 
+vars_update <- c("sales_loss_adj", "sales_gain_adj", "Action", 
                  "exp_demand",  
                  "store_share_new", "pct_within", "price_wtd"
                  ,"sales"
-                 , "sales_adjusted", "exp_demand_adj"
+                 , "sales_adjusted", "exp_demand_adj",
+                 "qty_loss_adj", "qty_gain_adj",
                  # removed temporarily
-                 # "quantity_new_adj","quantity_new",
+                 "quantity_adj","quantity"
                  # it is updated but will not show - see adjusted_quantities
                  #, "store_share_new_adj" 
 )

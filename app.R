@@ -331,7 +331,7 @@ body <- dashboardBody(
     
     
     tabItem("dictionary",
-            column(8,
+            column(10,
                    box(width = NULL,
                        h4("Description of the column names"),
                        DTOutput("dictionary"),
@@ -601,8 +601,6 @@ server <- function(input, output, session) {
         chain_sales_adj =  chain_sales / ratio
       ) 
     
-    #browser()
-    
     # initial pct_within
     pct_within <- 
       subRatio() %>% 
@@ -641,7 +639,7 @@ server <- function(input, output, session) {
         )
         , by = "Productid"
       ) %>%
-      # the aaadjusted quantity by the ratio
+      # the adjusted quantity by the ratio
       #mutate(store_quantity_adj = store_quantity / ratio) %>% 
       mutate(store_sales_adj =store_sales / ratio) %>% 
       # from SEGMENTS
@@ -734,17 +732,7 @@ server <- function(input, output, session) {
                                 store_sales_adj)
 
            ) %>% 
-    
-    # sum(initial_table$chain_share["Listing_status" == "No"])
-    # 
-    # temp <- initial_table %>% 
-    #   filter(Listing_status == "No") %>% 
-    #   summarise(sum(chain_share)) %>% 
-    #   as.data.frame()
-    #   pull
-    
       
-    
     # add the columns that will be updated
       mutate(
         #qty_loss = 0,
@@ -752,8 +740,10 @@ server <- function(input, output, session) {
         #quantity_new = store_quantity,
         #quantity_new_adj = store_quantity_adj,
         
-        sales_loss = 0,
-        sales_gain = 0,
+        sales_loss_adj = 0,
+        sales_gain_adj = 0,
+        qty_loss_adj = sales_loss_adj / price_wtd,
+        qty_gain_adj = sales_gain_adj / price_wtd,
         
         
         #sales_new = store_sales,
@@ -767,6 +757,8 @@ server <- function(input, output, session) {
         
         #quantity_new = sales_new / price_wtd,
         #quantity_new_adj = sales_new_adj / price_wtd,
+        quantity = sales / price_wtd,
+        quantity_adj = sales_adjusted / price_wtd,
       ) %>% 
       left_join(
         categs_dim[c("Category", "Categ_Name")]
@@ -1017,7 +1009,7 @@ server <- function(input, output, session) {
         across(
           c(exp_demand, exp_demand_adj, 
           sales,sales_adjusted,
-          sales_loss, sales_gain
+          sales_loss_adj, sales_gain_adj
           #,sales_loss_adj, sales_gain_adj
           #, quantity_new, sales
         ), sum)
@@ -1141,6 +1133,7 @@ server <- function(input, output, session) {
         , currency = "\u20ac"
         , dec.mark = ","
         , mark = " "
+        , digits = 0
       ) %>%
       formatStyle(
         columns = seq_along(col_names)
@@ -1183,7 +1176,7 @@ server <- function(input, output, session) {
         select(col_name, full_description)
       ,
       options = list(
-        scrollX = TRUE, scrollY = "700px",
+        scrollX = TRUE, scrollY = "600px",
         pageLength  = 50,
         paging = FALSE
       ),rownames = FALSE,
@@ -1196,39 +1189,6 @@ server <- function(input, output, session) {
   })
   
   output$table_totals <- renderTable(table_totals())
-  
-  # output$add_menu <- renderUI({
-  #   if(input$sideMenu == "inout"){
-  #     list(
-  #       #h3("Select columns"),
-  #       hr(style ="colour:white" ),
-  #       shinyWidgets::pickerInput(
-  #         "vars_show",
-  #         label = NULL,
-  #         choices = dict_col_names,#setdiff(names(analysis_table()),  vars_stay),
-  #         selected = dict_col_names,#setdiff(names(analysis_table()),  vars_stay),
-  #         multiple = TRUE,
-  #         options = list(`actions-box` = TRUE,
-  #                        `live-Search`  = TRUE,
-  #                        `selected-text-format`= "count",
-  #                        `count-selected-text` = "{0} columns selected",
-  #                        liveSearchStyle = "contains",
-  #                        title = "Click & select",
-  #                        VirtualScroll  = TRUE
-  #         )
-  #       ),
-  #       actionButton("restore", "Restore assortment", icon = icon("undo"), width = '170px'),
-  #       actionButton("suggest_assortment", "Suggested Assortment?", icon = icon("buffer"), width = '170px'),
-  #       #  Download
-  #       downloadButton("down_adjusted", "Download", class = "butt"),
-  #       tags$head(tags$style(".butt{margin: 10px 10px 10px 15px;} .butt{padding: 6px 57px 6px 33px")),
-  #       tags$style(".skin-blue .sidebar .butt { color: #444; }"),
-  #       hr(style ="colour:white" )
-  #       #, actionButton("hide_cols", "Apply col selection", icon = icon("check-circle"), width = "170px")
-  #       #, checkboxInput("arrange_cols", "Rearrange columns?")
-  #     )
-  #   } else NULL
-  # })
   
   output$data_period <- renderText({
     
