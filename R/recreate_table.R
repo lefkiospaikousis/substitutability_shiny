@@ -1,5 +1,5 @@
 #' Recreates the Analysis table after the user clicks on the table for Listing-Delisting
-#' TODO Dosument it
+#' TODO Document it
 recreate_analysis_table <- function(initial_data,
                                     adjusted_quantities,
                                     vars_update,
@@ -13,8 +13,7 @@ recreate_analysis_table <- function(initial_data,
     # drop old columns
     select(-all_of(vars_update)) %>%
     left_join(
-      adjusted_quantities %>% 
-        select(-sales_loss_adj, -sales_gain_adj)
+      adjusted_quantities 
       ,by = c("Productid" = "Cross")
     ) %>%
     # re arrnge to match the intial table
@@ -45,14 +44,3 @@ recreate_analysis_table <- function(initial_data,
   
   newDt
 }
-
-
-# func_data <- readxl::read_xlsx("temp1.xlsx")
-# 
-# shiny_data <- readxl::read_xlsx("In_Outs-Category_3631-Store_Iki (12).xlsx")
-# 
-# 
-# all.equal(func_data, shiny_data)
-# 
-# arsenal::comparedf(func_data, shiny_data)
-# 
