@@ -25,6 +25,8 @@ options(dplyr.summarise.inform = FALSE,
 
 #store_clusters <- read_csv("Data/store_cluster.csv")
 
+chain_difference <- read_csv("Data/chain_difference.csv")
+
 categs_dim <- read_csv("Data/categs_dim.csv", col_types = col_specs_categ_dim)
 
 stores_dim <- read_csv("Data/stores_dim.csv", col_types = col_specs_store_dim)
@@ -243,7 +245,7 @@ body <- dashboardBody(
             
             ,fluidRow(
               column(10,
-                     #VBs_before
+                     VBs_before
                      #tableOutput("table_totals")
               )
               
@@ -253,7 +255,11 @@ body <- dashboardBody(
               column(10,
                      conditionalPanel(
                        condition = "input.store_level == 'Planogram'",
-                       #VBs_after
+                       VBs_after
+                     ),
+                     conditionalPanel(
+                       condition = "input.store_level == 'Chain'",
+                       htmlOutput("chain_difference")
                      )
                      
               )
@@ -265,7 +271,6 @@ body <- dashboardBody(
                        #textOutput("sales_before_adj"),
                        #textOutput("sales_after_adj"),
                        dataTableOutput("analysis_table")
-                       #,verbatimTextOutput("test")
                        , width = NULL
                      )
               ),
@@ -402,6 +407,16 @@ server <- function(input, output, session) {
   
   # Reactive Processes ------------------------------------------------------
   
+  output$chain_difference <- renderText({
+    
+    req(input$category)
+    
+    diff <- filter(chain_difference, Category == input$category) %>% pull(Chain_Difference)
+    paste0(
+      "<strong>Chain difference: </strong> <code>",  diff, "</code>"
+    )
+
+  })
   
   store_assortment    <- reactive(store_product_facts()$Productid)
   
@@ -1311,26 +1326,26 @@ server <- function(input, output, session) {
   )
   
   #-----#
-  # qty_before          <- reactive({
-  #   input$store_id
-  #   sum(store_product_facts()$total_quantity, na.rm = TRUE)
-  # })
-  # 
-  # qty_before_adj          <- reactive({
-  #   input$store_id
-  #   sum(analysis_table()$store_quantity_adj, na.rm = TRUE)
-  # })
-  # 
-  # qty_after           <- reactive({
-  #   input$store_id
-  #   sum(adjusted_quantities()$quantity_new, na.rm = TRUE) %>% round()
-  # })
-  # 
-  # qty_after_adj           <- reactive({
-  #   input$store_id
-  #   sum(adjusted_quantities()$quantity_new_adj, na.rm = TRUE) %>% round()
-  # })
-  # 
+  qty_before          <- reactive({
+    input$store_id
+    sum(analysis_table()$quantity, na.rm = TRUE)
+  })
+
+  qty_before_adj          <- reactive({
+    input$store_id
+    sum(analysis_table()$quantity_adj, na.rm = TRUE)
+  })
+
+  qty_after           <- reactive({
+    input$store_id
+    sum(adjusted_quantities()$quantity, na.rm = TRUE) %>% round()
+  })
+
+  qty_after_adj           <- reactive({
+    input$store_id
+    sum(adjusted_quantities()$quantity_adj, na.rm = TRUE) %>% round()
+  })
+
   
   
   #---#
