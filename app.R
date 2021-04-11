@@ -244,7 +244,7 @@ body <- dashboardBody(
             ,fluidRow(
               column(10,
                      #VBs_before
-                     tableOutput("table_totals")
+                     #tableOutput("table_totals")
               )
               
             ),
@@ -601,7 +601,7 @@ server <- function(input, output, session) {
         chain_sales_adj =  chain_sales / ratio
       ) 
     
-    
+    #browser()
     
     # initial pct_within
     pct_within <- 
@@ -733,9 +733,19 @@ server <- function(input, output, session) {
                                 sum(store_sales_adj) / (1 - sum(chain_share[Listing_status == "No"]))*chain_share,
                                 store_sales_adj)
 
-           ) %>%
+           ) %>% 
     
-      # add the columns that will be updated
+    # sum(initial_table$chain_share["Listing_status" == "No"])
+    # 
+    # temp <- initial_table %>% 
+    #   filter(Listing_status == "No") %>% 
+    #   summarise(sum(chain_share)) %>% 
+    #   as.data.frame()
+    #   pull
+    
+      
+    
+    # add the columns that will be updated
       mutate(
         #qty_loss = 0,
         #qty_gain = 0,
@@ -1101,7 +1111,8 @@ server <- function(input, output, session) {
         , sales_adjusted = sales_new_adj
       ) %>% 
       # remove what you don;t need
-      select(-sales_gain_adj, -sales_loss_adj, -store_share_new_adj) %>% 
+      #select(-sales_gain_adj, -sales_loss_adj, -store_share_new_adj) %>% 
+      select(-store_share_new_adj) %>% 
       {.}
     
     adjusted
@@ -1119,7 +1130,8 @@ server <- function(input, output, session) {
         across(
           c(exp_demand, exp_demand_adj, 
           sales,sales_adjusted,
-          sales_loss, sales_gain
+          sales_loss, sales_gain,
+          sales_loss_adj, sales_gain_adj
           #, quantity_new, sales
         ), sum)
         

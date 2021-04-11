@@ -9,10 +9,12 @@ recreate_analysis_table <- function(initial_data,
 
   temp <- 
     initial_data %>%
+    
     # drop old columns
     select(-all_of(vars_update)) %>%
     left_join(
-      adjusted_quantities
+      adjusted_quantities %>% 
+        select(-sales_loss_adj, -sales_gain_adj)
       ,by = c("Productid" = "Cross")
     ) %>%
     # re arrnge to match the intial table
