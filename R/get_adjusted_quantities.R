@@ -128,8 +128,8 @@ get_adjusted_quantities <- function(
       store_share_new_adj = sales_new_adj / sum(sales_new_adj)
       , sales = sales_new
       , sales_adjusted = sales_new_adj
-      , quantity = sales / price_wtd,
-      , quantity_adj = sales_adjusted / price_wtd
+      , quantity = sales_new / price_wtd
+      , quantity_adj = sales_new_adj / price_wtd
     ) %>% 
     # remove what you don;t need
     select(-sales_gain, -sales_loss, -store_share_new_adj) %>% 

@@ -259,7 +259,8 @@ body <- dashboardBody(
                      ),
                      conditionalPanel(
                        condition = "input.store_level == 'Chain'",
-                       htmlOutput("chain_difference")
+                       #htmlOutput("chain_difference")
+                       valueBoxOutput("chain_diff_VB")
                      )
                      
               )
@@ -417,6 +418,22 @@ server <- function(input, output, session) {
     )
 
   })
+  
+  output$chain_diff_VB <- renderValueBox({
+    
+    req(input$category)
+    
+    diff <- filter(chain_difference, Category == input$category) %>% pull(Chain_Difference)
+    
+    valueBox_thin(
+      paste0(diff, "%")
+      , subtitle = "Sales difference after"
+      #, icon = icon("money-bill")
+      , width = 2
+      , color = col_box_after
+    )
+  })
+  
   
   store_assortment    <- reactive(store_product_facts()$Productid)
   
@@ -639,7 +656,7 @@ server <- function(input, output, session) {
         select(store_product_facts(),
                Productid,
                # price_seg,
-               price_wtd,
+               #price_wtd,
                # price_uom,
                penetration,
                first_date,
@@ -663,7 +680,7 @@ server <- function(input, output, session) {
                Category,
                #storecode, only IKI here.. 
                Productid,
-               #price_wtd,
+               price_wtd,
                price_seg,
                price_uom,
                ProductName,
@@ -792,7 +809,7 @@ server <- function(input, output, session) {
           c(Sales_mnth_StrCent, Qty_mnth_StrCent), ~ if_else(is.infinite(.), NA_real_, .)
         )
       )
-    
+    #browser()
     # Take care of columnss and order before sending out
     initial_table %>% 
       select(-Categ_Name) %>% 
@@ -1282,7 +1299,10 @@ server <- function(input, output, session) {
   
   sales_before        <- reactive({
     
+    req(analysis_table())
+    #browser()
     analysis_table() %>% 
+      filter(Listing_status == "Yes") %>% 
       summarise(
         sales = sum(sales, na.rm = TRUE)
       ) %>% pull(sales)
@@ -1444,7 +1464,7 @@ server <- function(input, output, session) {
     pct_diff <- scales::label_percent(accuracy = 0.01)(qty_after_adj()/qty_before_adj()-1)
     #value =  paste0(scales::comma_format()(qty_after()),  " (", pct_diff, ")")
     value =  pct_diff
-    
+    #browser()
     valueBox_thin(
       value 
       , subtitle = "Quantity Difference After (Adjusted)"
